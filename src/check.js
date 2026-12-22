@@ -1,10 +1,10 @@
 // Exact names, plus listed former names. Capitals, extra spaces and invisible characters are
 // ignored. No nicknames, no sound-alikes, and no guessing whether typed text is really a name.
-export const tidy = (text) => (text ?? '').replace(/\p{Default_Ignorable_Code_Point}|(?!\s)\p{Cc}/gu, '').replace(/\s+/g, ' ').trim();
+export const tidy = (text) => (text ?? '').replace(/\p{Default_Ignorable_Code_Point}|(?!\s)\p{Cc}/gu, '').replace(/\s+/g, ' ').replace(/(?<=\p{L})'(?=\p{L})/gu, '’').trim();
 export const clean = (text) => tidy((text ?? '').normalize('NFKC')).replace(/[’‘]/g, "'").toLowerCase();
 
-// Blank means empty or without a single letter as typed ("™" is not "TM"). Nothing else is judged.
-export const isBlank = (text) => !/\p{L}/u.test(tidy(text));
+// Blank means empty, or no letter or digit as typed ("™" is not "TM"). Nothing else is judged.
+export const isBlank = (text) => !/[\p{L}\p{Nd}]/u.test(tidy(text));
 
 export function findRecord(name, records) {
   if (isBlank(name)) return null;

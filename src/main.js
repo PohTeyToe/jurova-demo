@@ -106,9 +106,13 @@ function drawBench() {
     const svg = el('svg', { viewBox: '-62 -196 124 200', 'aria-hidden': 'true' });
     bench.tags.push({ i, fill: paintFigure(svg, p.look, false, false).fill });
     const field = input({ value: state.replies[i], placeholder: 'no name' }, (v) => { state.replies[i] = v; });
-    // Off puts the story's own reply back.
+    // Off puts back what was there, or the story's own reply.
+    let kept = p.supplied;
+    field.onchange = () => { if (isBlank(field.value)) field.value = ''; };
     const none = make('button', { className: 'quiet', textContent: 'No name yet', onclick: () => {
-      field.value = state.replies[i] = isBlank(state.replies[i]) ? p.supplied : '';
+      const blank = isBlank(state.replies[i]);
+      if (!blank) kept = state.replies[i];
+      field.value = state.replies[i] = blank ? kept : '';
       changed();
     } });
     none.setAttribute('aria-label', `No name yet: ${p.role}`);
@@ -118,6 +122,7 @@ function drawBench() {
   $('tags').style.setProperty('--n', bench.tags.length);
   $('benchFolder').replaceChildren();
   bench.folder = paintFolder($('benchFolder'), story.folder);
+  bench.folder.name.setAttribute('font-size', 40);
   $('whatifs').replaceChildren(...story.whatIfs.map(({ text }, k) => make('button', { textContent: text, onclick: () => {
     state = tryWhatIf(state.key, k);
     drawBench();
@@ -160,7 +165,6 @@ function readBench() {
   const sealed = result.folder === 'sealed' ? 1 : 0;
   bench.folder.seal(sealed);
   bench.folder.sheet(sealed);
-  bench.folder.tag.textContent = sealed ? 'Sealed, unread' : 'Waiting at the desk';
   [...$('whatifs').children].forEach((b, k) => b.setAttribute('aria-pressed', JSON.stringify(state) === JSON.stringify(tryWhatIf(state.key, k))));
   print($('verdict'), result);
 }

@@ -2,8 +2,8 @@
 import { drawerFor, tidy } from './check.js';
 import { el, fitText, paintFigure, paintFolder, cellWidth } from './figures.js';
 
-const WIDE = { w: 1440, h: 400, desk: 372, folder: [52, 372, .98], dolls: [622, 380, 620, 1.16], cab: [952, 26, 1, 2], file: [950, 30, 1.12], door: 1336, clock: [622, 74, 64, 26], flag: 19, files: 2 };
-const TALL = { w: 390, h: 306, desk: 280, folder: [12, 160, .55], dolls: [195, 292, 382, .57], cab: [176, 22, .51, 3], file: [172, 26, .84], door: null, clock: [47, 100, 25, 42], flag: 19, files: 1 };
+const WIDE = { w: 1440, h: 400, desk: 372, folder: [52, 372, .98], dolls: [622, 380, 620, 1.16], cab: [952, 26, 1, 2], file: [950, 30, 1.12], door: 1336, clock: [622, 74, 64, 26], flag: 19, files: 2, name: 17 };
+const TALL = { w: 390, h: 246, desk: 230, folder: [12, 122, .5], dolls: [195, 240, 382, .515], cab: [186, 4, .47, 3], file: [172, 4, .84], door: null, clock: [43, 74, 25, 40], flag: 23.4, files: 1, name: 23.5 };
 export const SMALL = '(max-width:1100px)';
 const RANGE = ['A–D', 'E–H', 'I–M', 'N–R', 'S–V', 'W–Z'];
 const FLAG = { nofile: ['no match', '#5c6675'], match: ['match', '#b3261e'], missed: ['missed', '#8a4b00'], unnamed: ['no name', '#16263d'] };
@@ -77,7 +77,7 @@ export class Scene {
       const front = el('g', {}, g);
       el('rect', { x: dx, y: dy, width: 126, height: 104, rx: 3, fill: '#2b5183' }, front);
       el('rect', { x: dx + 20, y: dy + 16, width: 86, height: 36, rx: 3, fill: '#fffdf7', stroke: '#e0a63a', 'stroke-width': 4 }, front);
-      el('text', { x: dx + 63, y: dy + 43, 'text-anchor': 'middle', 'font-size': 25, 'font-weight': 700, fill: '#16263d' }, front, label);
+      el('text', { x: dx + 63, y: dy + 43, 'text-anchor': 'middle', 'font-size': 26, 'font-weight': 700, fill: '#16263d' }, front, label);
       el('rect', { x: dx + 38, y: dy + 72, width: 50, height: 11, rx: 5, fill: '#e0a63a' }, front);
       return { front, x: x + (dx + 63) * s, y: y + (dy + 30) * s };
     });
@@ -93,20 +93,22 @@ export class Scene {
     const label = el('g', { transform: 'translate(0 -56)' }, g);
     el('rect', { x: -width / 2, y: -24, width, height: 50, rx: 3, fill: '#fffdf7', stroke: '#16263d', 'stroke-width': 1.5 }, label);
     const lines = [-3, 19].map((y) => el('text', { y, 'text-anchor': 'middle', class: 'hand' }, label));
-    const flag = el('g', { class: 'flag', transform: `translate(0 ${headY - 42})` }, g);
+    const flag = el('g', { class: 'flag', transform: `translate(0 ${headY - 38})` }, g);
     const doll = { g, x, person, fill, lines, flag, width };
     this.setName(doll, person, true);
     return doll;
   }
 
   setName(doll, person, now) {
-    const words = person.state === 'unnamed' ? null : person.name.split(/\s+/);
-    const text = words ? [words.slice(0, -1).join(' ') || words[0], words.length > 1 ? words.at(-1) : ''] : person.role.split(/ (?=\S+$)/);
+    const named = person.state !== 'unnamed', words = (named ? person.name : person.role).split(' ');
+    // Two lines, broken where the longer one is shortest.
+    const text = words.map((_, k) => [words.slice(0, k + 1).join(' '), words.slice(k + 1).join(' ')])
+      .reduce((a, b) => (Math.max(...b.map((t) => t.length)) < Math.max(...a.map((t) => t.length)) ? b : a));
     doll.lines.forEach((line, k) => {
-      fitText(line, text[k] ?? '', doll.width - 8, 23, 16);
-      line.setAttribute('fill', words ? '#16263d' : '#b3261e');
+      fitText(line, text[k], doll.width - 8, 24, this.L.name);
+      line.setAttribute('fill', named ? '#16263d' : '#b3261e');
     });
-    if (!words) { doll.fill(0); return null; }
+    if (!named) { doll.fill(0); return null; }
     return now ? doll.fill(1) : this.tween(450, doll.fill);
   }
 
@@ -114,7 +116,7 @@ export class Scene {
     const [text, fill] = where ? [where, '#2b5183'] : FLAG[state], size = this.L.flag;
     doll.flag.replaceChildren();
     const pill = el('rect', { y: -size * .88, height: size * 1.65, rx: size * .82, fill }, doll.flag);
-    const w = el('text', { y: size * .3, 'text-anchor': 'middle', 'font-size': size, 'font-weight': 700, 'letter-spacing': -.4, fill: '#fff' }, doll.flag, text).getComputedTextLength() + 8;
+    const w = el('text', { y: size * .3, 'text-anchor': 'middle', 'font-size': size, 'font-weight': 700, 'letter-spacing': -.4, fill: '#fff' }, doll.flag, text).getComputedTextLength() + 7;
     pill.setAttribute('x', -w / 2);
     pill.setAttribute('width', w);
   }
@@ -206,7 +208,7 @@ export class Scene {
     el('text', { x: 14, y: 17, 'font-size': 15, 'font-weight': 700, fill: '#fff' }, g, state === 'missed' ? 'Still a client' : 'Current client');
     const name = tidy(record.name), former = tidy(record.former);
     const rows = via === 'former' && name ? [name, `was ${former}`] : [name || former, name ? record.about : 'a former name'];
-    rows.forEach((text, n) => fitText(el('text', { x: 20, y: 60 + n * 32, class: n ? '' : 'hand', 'font-weight': n ? 600 : 400, fill: '#16263d' }, g), text, 214, n ? 18 : 30, n ? 13 : 18));
+    rows.forEach((text, n) => fitText(el('text', { x: 20, y: 60 + n * 32, class: n ? '' : 'hand', 'font-weight': n ? 600 : 400, fill: '#16263d' }, g), text, 214, n ? 18 : 30, n ? 15 : 18));
     await this.tween(380, (t) => { g.setAttribute('transform', `translate(${x} ${y + (1 - t) * 90}) scale(${s})`); g.setAttribute('opacity', t); });
   }
 
@@ -230,7 +232,7 @@ export class Scene {
       this.svg.insertBefore(this.folder.g, this.top);
       await this.tween(900, (t) => this.folder.g.setAttribute('transform', `translate(${x + (door - 100 - x) * t} ${y - Math.sin(t * Math.PI) * 30}) scale(${s - .2 * t})`));
     }
-    await this.tween(300, (t) => this.folder.sheet(-t));
+    await this.tween(300, (t) => this.folder.sheet(door ? -t : -t * .1));
     this.folder.tag.textContent = 'Read by the lawyer';
   }
 }

@@ -6,14 +6,14 @@
 // unsure: could be read either way. Immigration: the memo never says she is sponsoring her husband.
 //  held: everyone on the list is named, or marked as named.
 export const samples = [
-  ['family-law', 'Family', 'blank', 'Mark\'s parents, who hold a loan against the home.'],
-  ['personal-injury', 'Personal injury', 'blank', 'The pickup\'s insurer, adjuster named on the voicemail. Luis\'s own insurer, not yet contacted.'],
+  ['family-law', 'Family', 'blank', 'Mark’s parents, who hold a loan against the home.'],
+  ['personal-injury', 'Personal injury', 'blank', 'The pickup’s insurer, adjuster named on the voicemail. Luis’s own insurer, not yet contacted.'],
   ['bankruptcy-and-insolvency', 'Bankruptcy', 'blank', 'His wife, as co-owner of the home.'],
-  ['real-estate-law', 'Real estate', 'blank', 'The seller\'s agent and brokerage.'],
+  ['real-estate-law', 'Real estate', 'blank', 'The seller’s agent and brokerage.'],
   ['immigration-law', 'Immigration', 'unsure', 'Her husband, abroad.'],
   ['disability-and-workers-compensation', 'Disability', 'unsure', 'The employer, a distribution company, named, and her supervisor.'],
   ['landlord-and-tenant', 'Landlord and tenant', 'unsure', 'The landlord, a numbered company on the lease.'],
-  ['civil-litigation', 'Civil litigation', 'unsure', 'Northwind\'s site foreman and two installers as witnesses.'],
+  ['civil-litigation', 'Civil litigation', 'unsure', 'Northwind’s site foreman and two installers as witnesses.'],
   ['employment-law', 'Employment', 'held', 'Tom Adler (director of operations, delivered the news).'],
   ['criminal-defence', 'Criminal defence', 'held', 'Two friends of Marcus who were present, named.'],
   ['wills-and-estates', 'Wills and estates', 'held', 'The lawyer who drafted the 2018 will, named.'],

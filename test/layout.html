@@ -1,5 +1,5 @@
 <!doctype html><meta charset="utf-8"><title>Click and layout checks</title>
-<p>Drives the real page. ?part=table clicks every story, what-if and choice. ?part=sweep measures widths 360 to 1440. ?part=long types very long names. ?part=files brings up two client files. No part runs all four, in about ten seconds.</p>
+<p>Drives the real page. ?part=table clicks every story, what-if and choice. ?part=sweep measures widths 360 to 1440. ?part=long types very long names. ?part=files brings up two client files. ?part=short checks three short windows. No part runs all five, in about ten seconds.</p>
 <pre id="out">running</pre>
 <script type="module">
 import { stories } from '../src/stories.js';
@@ -25,7 +25,7 @@ function agree(where) {
   const shown = (...t) => flags.filter((f) => t.includes(f)).length, spoken = (re) => ({ One: 1, Two: 2, Three: 3, Four: 4, Five: 5 }[words.match(re)?.[1]] ?? 0);
   if (REASSURING.test(words.replace(/“.*”/g, ''))) bad.add(`${where}: reassures: ${words}`);
   if (shown('no name') !== spoken(/(\w+) (?:still ha(?:s|ve) no name|(?:is|are) still blank)/)) bad.add(`${where}: blanks shown and said differ: ${words}`);
-  if (shown('on report', 'on voicemail') !== spoken(/(\w+) more (?:is|are) held elsewhere/)) bad.add(`${where}: held shown and said differ: ${words}`);
+  if (shown('on report', 'voicemail') !== spoken(/(\w+) more (?:is|are) held elsewhere/)) bad.add(`${where}: held shown and said differ: ${words}`);
   if (!!shown('Still a client') !== /In this story,/.test(words)) bad.add(`${where}: file and words differ on the miss: ${words}`);
 }
 async function table() {
@@ -45,9 +45,11 @@ async function table() {
   }
   for (const typed of ['?', '\u200b', 'dunno', 'I don’t know her name', 'Mark\'s parents']) {
     await click($('[data-story=dana]')[0]); type('#tags input', 1, typed); await press('Play it'); agree(`typed ${typed}`); n++;
-    if (/\p{L}/u.test(typed) ? !said('#answer').includes(`“${typed}”`) : !said('#answer').includes('One is still blank')) bad.add(`typed "${typed}": ${said('#answer')}`);
+    if (/\p{L}/u.test(typed) ? !said('#answer').includes(`“${typed.replace(/'/g, '’')}”`) : !said('#answer').includes('One is still blank')) bad.add(`typed "${typed}": ${said('#answer')}`);
   }
-  await click($('[data-story=dana]')[0]); await press('No name yet'); await press('Play it'); agree('No name yet'); n++;
+  await click($('[data-story=dana]')[0]); type('#tags input', 0, 'Alex Park'); await press('No name yet'); await press('No name yet');
+  if ($('#tags input')[0].value !== 'Alex Park') bad.add('"No name yet" twice lost what was typed');
+  await press('No name yet'); await press('Play it'); agree('No name yet'); n++;
   if (!said('#answer').includes('One is still blank')) bad.add('"No name yet" did not blank the person');
   // Two files at once, and a finished result survives crossing the small-screen width.
   await click($('[data-story=dana]')[0]); type('#cards input', 0, 'Peter Whitfield'); await press('Play it');
@@ -61,9 +63,9 @@ function fits(where) {
   const doc = frame.contentDocument.documentElement;
   if (doc.scrollWidth > width) bad.add(`${width} ${where}: page is ${doc.scrollWidth} wide`);
   if (/bench|sweep/.test(where) && !where.includes('long')) for (const e of $('#tags input')) if (e.scrollWidth > e.clientWidth) bad.add(`${width} ${where}: "${e.value}" clips in its box`);
-  const pills = $('#scene rect[rx]').filter((e) => /^(no |on |match|missed)/.test(e.nextElementSibling?.textContent ?? '')).map(box);
+  const pills = $('#scene rect[rx]').filter((e) => /^(no |on |voicemail|match|missed)/.test(e.nextElementSibling?.textContent ?? '')).map(box);
   pills.forEach((p, i) => { const q = pills[i + 1]; if (q && p.right > q.left + .5 && Math.abs(p.top - q.top) < p.height) bad.add(`${width} ${where}: two tags overlap`); });
-  if (box($('#verdict')[0]).width < 200) bad.add(`${width} ${where}: verdict is ${Math.round(box($('#verdict')[0]).width)} wide`);
+  if (box($('#verdict')[0]).width < (width < 360 ? 160 : 200)) bad.add(`${width} ${where}: verdict is ${Math.round(box($('#verdict')[0]).width)} wide`);
   for (const e of $('#scene text,.tag button,#answer .line,#answer small,#verdict .line,#quote,.tag,.card,button')) {
     const r = box(e), panel = e.ownerSVGElement && e.parentNode.querySelector('rect') && box(e.parentNode.querySelector('rect'));
     if (r.width && (r.left < -1 || r.right > width + 1)) bad.add(`${width} ${where}: "${e.textContent.slice(0, 30)}" is cut off`);
@@ -99,12 +101,37 @@ async function files() {
   }
   notes.push(`two files: ${n} cases`);
 }
+// Short windows: headline, scene, result and both buttons show together, and no text is under 12px.
+async function short() {
+  const sizes = [[1366, 650], [1536, 730], [390, 664]];
+  for (const [w, h] of sizes) {
+    frame.width = width = w; frame.height = h; await wait(60); await until(ready, `resize ${w}x${h}`);
+    for (const key of KEYS) for (const what of ['start', 'asked', 'sent']) {
+      await click($(`[data-story=${key}]`)[0]);
+      if (what !== 'start') await click(action(what === 'asked' ? 0 : 1));
+      frame.contentWindow.scrollTo(0, 0);
+      const where = `${w}x${h} ${key} ${what}`, low = Math.round(box($('#actions')[0]).bottom), top = Math.min(...$('#scene > g:not(:empty)').map((e) => box(e).top));
+      // Nothing between the headline and the wall may repaint it.
+      for (let e = $('h1')[0]; !e.matches('.office'); e = e.parentElement) if (frame.contentWindow.getComputedStyle(e).backgroundColor !== 'rgba(0, 0, 0, 0)') bad.add(`${where}: the wall behind the headline is repainted`);
+      if (low > h) (what === 'sent' && w === 390 ? notes : { push: (t) => bad.add(t) }).push(`${where}: buttons end at ${low}`);
+      if (top < box($('.tabs')[0]).bottom - 1) bad.add(`${where}: the scene covers the tabs`);
+      for (const e of $('#scene text, main :not(svg *)')) {
+        if (!e.textContent.trim() || (!e.ownerSVGElement && ![...e.childNodes].some((c) => c.nodeType === 3 && c.data.trim()))) continue;
+        const size = parseFloat(frame.contentWindow.getComputedStyle(e).fontSize) * (e.ownerSVGElement ? e.getScreenCTM().d : 1);
+        if (size < 11.95) bad.add(`${where}: "${e.textContent.slice(0, 30)}" is ${size.toFixed(1)}px`);
+      }
+      for (const e of $('#benchFolder text')) if (e.textContent && parseFloat(e.getAttribute('font-size')) * e.getScreenCTM().d < 11.95) bad.add(`${where}: practice folder text is small`);
+    }
+  }
+  frame.height = 900;
+  notes.push('short windows: 3');
+}
 async function sweep() {
   let narrowest = 9999;
   for (const key of KEYS) {
     step(`sweep ${key}`);
     await click($(`[data-story=${key}]`)[0]);
-    for (width = 360; width <= 1440; width += 20) for (const w of width === 760 || width === 1100 ? [width, width + 1] : [width]) {
+    for (width = 320; width <= 1440; width += 20) for (const w of width === 760 || width === 1100 ? [width, width + 1] : [width]) {
       frame.width = width = w;
       await wait(16); await until(ready, `resize ${w}`);
       fits(`${key} sweep`);
@@ -112,10 +139,10 @@ async function sweep() {
       if (w % 20) width = w - 1;
     }
   }
-  notes.push(`sweep: 360 to 1440, narrowest verdict ${Math.round(narrowest)}px`);
+  notes.push(`sweep: 320 to 1440, narrowest verdict ${Math.round(narrowest)}px`);
 }
 async function long() {
-  for (width of [360, 390, 761, 1101, 1440]) {
+  for (width of [320, 390, 761, 1101, 1440]) {
     step(`long names at ${width}`);
     frame.width = width; await wait(60); await until(ready, `resize ${width}`);
     for (const key of KEYS) {
@@ -134,7 +161,7 @@ const begun = performance.now(), part = new URLSearchParams(location.search).get
 try {
   await until(ready, 'load');
   frame.contentWindow.addEventListener('error', (e) => bad.add(`script error: ${e.message}`));
-  for (const [name, run] of Object.entries({ table, files, sweep, long })) if (!part || part === name) { frame.width = width = 1440; await wait(30); await run(); }
+  for (const [name, run] of Object.entries({ table, files, short, sweep, long })) if (!part || part === name) { frame.width = width = 1440; await wait(30); await run(); }
 } catch (e) { bad.add(e.message); }
 document.getElementById('out').textContent = `${bad.size ? `FAIL ${bad.size}\n${[...bad].join('\n')}` : 'PASS'}\n${notes.join('; ')} (${Math.round((performance.now() - begun) / 1000)} s)`;
 </script>

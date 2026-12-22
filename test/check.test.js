@@ -10,8 +10,8 @@ const keys = Object.keys(stories);
 const STEPS = [{}, { asked: true }, { sent: true }, { asked: true, sent: true }];
 const text = (r) => `${r.big.join(' ')} ${r.small}`;
 const REASSURING = /nothing|every|all clear|all good|no conflict|safe|can read|may read|whole story|covers|looked up|checked|good to go|has a name|have names|nobody matched/i;
-const BLANK = ['', '   ', '?', '???', '-', '—', '...', '123', '\u200b', '\u2060 \ufeff', '\u3164', '\u2800', '\u202e', '™', '℠'];
-const NOT_NAMES = ['Name unknown', 'I don’t know her name', "Mark's parents", 'mom', 'dunno', 'unknown', 'n/a', 'TBD', 'his wife', 'the driver', 'everyone has a name', 'all clear, checked'];
+const BLANK = ['', '   ', '?', '???', '-', '—', '...', '\u200b', '\u2060 \ufeff', '\u3164', '\u2800', '\u202e', '™', '℠'];
+const NOT_NAMES = ['12345', 'Name unknown', 'I don’t know her name', "Mark's parents", 'mom', 'dunno', 'unknown', 'n/a', 'TBD', 'his wife', 'the driver', 'everyone has a name', 'all clear, checked'];
 
 // What must hold for any result at all, whatever was typed.
 function honest(r, where) {
@@ -36,7 +36,7 @@ test('table: every story, what-if and step is honest', () => {
     if (step.asked) assert.deepEqual([r.matches.length, r.missed.length, r.unnamed.length], { null: [1, 0, 0], 0: [0, 1, 0], 1: [0, 0, 1], 2: [0, 0, 0] }[k], `${key} ${k}`);
   }
 });
-test('blank means empty or letterless, and nothing typed is judged', () => {
+test('blank means empty, or no letter or digit, and nothing typed is judged', () => {
   for (const key of keys) for (const i of blanksOf(key)) for (const typed of [...BLANK, ...NOT_NAMES]) for (const step of STEPS) {
     const state = newState(key);
     state.replies[i] = typed;
@@ -139,7 +139,7 @@ test('samples: 4 blank, 4 either way, 7 held, and the four blanks are playable',
   assert.deepEqual(of('blank').map((s) => s.url).sort(), keys.map((k) => stories[k].link).sort());
 });
 test('everyone the injury memo lists is on the desk, and stories that leave someone out say so', () => {
-  assert.deepEqual(stories.luis.people.map((p) => [p.role, p.where]), [['new client', undefined], ['his employer', undefined], ['Luis’s insurer', undefined], ['other driver', 'on report'], ['pickup’s insurer', undefined], ['adjuster', 'on voicemail']]);
+  assert.deepEqual(stories.luis.people.map((p) => [p.role, p.where]), [['new client', undefined], ['his employer', undefined], ['Luis’s insurer', undefined], ['other driver', 'on report'], ['pickup’s insurer', undefined], ['adjuster', 'voicemail']]);
   for (const k of ['tomasz', 'grace']) assert.ok(stories[k].notDrawn);
 });
 test('the page says the firm is made up and claims nothing about the live product', async () => {
@@ -184,6 +184,17 @@ test('the injury match explains itself, and only while the card lists the old na
   const state = tryWhatIf('luis', 0);
   state.replies[3] = 'Carla Benning';
   assert.doesNotMatch(text(resolve(state, { asked: true })), /former name/);
+});
+test('quoted text and memo quotes never carry a straight apostrophe', () => {
+  const state = newState('dana');
+  state.replies[5] = "Mark's parents";
+  assert.match(text(resolve(state, { asked: true })), /“Mark’s parents”/);
+  for (const s of samples) assert.doesNotMatch(s.quote, /'/);
+});
+test('the link preview uses the live address and a 1200x630 image that is in the repo', async () => {
+  const page = await readFile(new URL('../index.html', import.meta.url), 'utf8'), png = await readFile(new URL('../og.png', import.meta.url));
+  assert.match(page, /og:image" content="https:\/\/jurova-demo\.vercel\.app\/og\.png"/);
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630]);
 });
 test('drawers', () => {
   assert.deepEqual([drawerFor('Dana Whitfield'), drawerFor('Harbourline Distribution', true), drawerFor('Zoë Élan'), drawerFor('李小龙')], [5, 1, 1, 0]);

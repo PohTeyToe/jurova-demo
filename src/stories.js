@@ -36,7 +36,7 @@ export const stories = {
       { name: '', role: 'Luis’s insurer', look: 'insurer', company: true, supplied: 'Marrowby Insurance' },
       { name: '', role: 'other driver', look: 'driver', where: 'on report', supplied: 'Carla Dunn' },
       { name: '', role: 'pickup’s insurer', look: 'rival', company: true, supplied: 'Quillfeather Mutual' },
-      { name: '', role: 'adjuster', look: 'adjuster', where: 'on voicemail', supplied: 'Owen Tate' },
+      { name: '', role: 'adjuster', look: 'adjuster', where: 'voicemail', supplied: 'Owen Tate' },
     ],
     hit: { at: 3, client: 'Carla Benning', because: 'Carla drove the pickup that hit Luis.' },
     whatIfs: [

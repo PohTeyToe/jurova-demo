@@ -27,7 +27,7 @@ const LOOKS = {
   insurer: { paper: '#c98a2b', company: true },
   rival: { paper: '#7d6bb0', company: true },
 };
-export const cellWidth = (look) => (LOOKS[look].child ? 96 : 124);
+export const cellWidth = (look) => (LOOKS[look].child ? 108 : 124);
 
 // Shrinks text to its panel by real measurement, then shortens it from the middle, so names that
 // differ only at the end still look different. Needs the node in the page.
@@ -82,7 +82,7 @@ export function paintFolder(parent, title) {
   for (let k = 0; k < 3; k++) el('path', { d: `M34 ${-226 + k * 16}h${[170, 180, 120][k]}`, stroke: '#8996a8', 'stroke-width': 5 }, sheet);
   el('path', { d: 'M0 0V-168H250V0z', fill: '#efc36c' }, g);
   const name = el('text', { x: 125, y: -100, 'text-anchor': 'middle', 'font-size': 34, class: 'hand', fill: '#16263d' }, g, title);
-  const tag = el('text', { x: 125, y: -22, 'text-anchor': 'middle', 'font-size': 22, 'font-weight': 650, fill: '#5c3a06' }, g);
+  const tag = el('text', { x: 125, y: -22, 'text-anchor': 'middle', 'font-size': 24, 'font-weight': 650, fill: '#5c3a06' }, g);
   const flap = el('path', { d: 'M0-222H250V-168L125-84 0-168z', fill: '#dfae52' }, g);
   const seal = el('g', {}, g);
   el('path', { d: 'M0-26c8-7 14 1 21 4s10 9 9 18-8 12-8 18-13 9-22 9-18 0-22-9-9-10-9-18 3-15 9-18 14-11 22-4z', fill: '#b3261e' }, seal);

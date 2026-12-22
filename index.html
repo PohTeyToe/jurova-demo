@@ -5,6 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>No name, no drawer | made for Jurova</title>
 <meta name="description" content="A made-up law firm runs a conflict check when someone in the story has no name.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://jurova-demo.vercel.app/">
+<meta property="og:title" content="Two people have no name. One could already be your client.">
+<meta property="og:description" content="A conflict check on your sample memo, and what happens when someone in the story has no name.">
+<meta property="og:image" content="https://jurova-demo.vercel.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A paper chain of people at a law firm's front desk. Two are blank outlines tagged no name.">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path fill='%23fff' stroke='%231e3a5f' stroke-width='2' stroke-dasharray='4 3' d='M16 3a6 6 0 0 1 3 11l7 15H6l7-15a6 6 0 0 1 3-11z'/></svg>">
 <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
@@ -12,6 +21,7 @@
 <body>
 <main>
   <section class="office" aria-label="The front desk">
+    <div class="view">
     <header class="intro">
       <div>
         <p class="kicker">A made-up law firm, using your public sample memos</p>
@@ -27,7 +37,8 @@
         </div>
       </div>
     </header>
-    <svg id="scene" role="img" aria-labelledby="sceneTitle"><title id="sceneTitle"></title></svg>
+    <div class="stage"><svg id="scene" preserveAspectRatio="xMidYMax meet" role="img" aria-labelledby="sceneTitle"><title id="sceneTitle"></title></svg></div>
+    </div>
     <div class="counter">
       <p id="answer" aria-live="polite"><noscript>This page needs JavaScript to run the check.</noscript></p>
       <div class="actions" id="actions"></div>
@@ -74,7 +85,7 @@
     <div id="samples"></div>
     <div id="quote" aria-live="polite"></div>
   </section>
-  <footer>Made for Jurova by Abdallah Safi. Independent, not connected to your live product, and not legal advice.</footer>
+  <footer>Made for Jurova by <a href="https://abdallah-safi.vercel.app">Abdallah Safi</a>. <a href="https://github.com/PohTeyToe/jurova-demo">Code</a>. Independent, not connected to your live product, and not legal advice.</footer>
 </main>
 <script type="module" src="src/main.js"></script>
 </body>

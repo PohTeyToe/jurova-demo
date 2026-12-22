@@ -12,7 +12,7 @@ const plain = (h) => h.replace(/<(script|style)\b[\s\S]*?<\/\1>/g, '').replace(/
   .replace(/&#x27;|&#39;|’/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ');
 
 const checks = await Promise.all([...quotes, ...samples.map((s) => ({ url: s.url, text: s.quote }))]
-  .map(async ({ url, text }) => [plain(await get(url)).includes(text), `${url} | ${text}`]));
+  .map(async ({ url, text }) => [plain(await get(url)).includes(plain(text)), `${url} | ${text}`]));
 const live = [...(await get('https://jurova.ai/sitemap.xml')).matchAll(/\/for\/([^<]+)</g)].map((m) => m[1]).sort();
 checks.push([live.join() === samples.map((s) => s.slug).sort().join(), `sitemap lists the same ${samples.length} sample pages`]);
 for (const [ok, what] of checks) console.log(ok ? 'ok  ' : 'FAIL', what);

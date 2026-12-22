@@ -79,5 +79,5 @@ function words({ story, people, unnamed, matches, missed, asked, sent }) {
     noFile, ...known, ...gaps, decides]);
   if (sent) return say(['The lawyer has read it.', ...gaps], [noFile, ...known, 'Nobody can say yet whether there’s a conflict.']);
   return say([noFile || `${COUNT[people.length - unnamed.length]} name${people.length - unnamed.length === 1 ? '' : 's'}, no match.`, ...gaps, ...known],
-    asked ? ['A misspelling or an old name slips past an exact check.', decides] : []);
+    asked ? ['A misspelling or an old name slips past an exact check.', decides] : ['A conflict found mid-meeting wastes the hour.']);
 }
