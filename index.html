@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>No name, no drawer | a demo for Jurova</title>
+<title>No name, no drawer | made for Jurova</title>
 <meta name="description" content="What a law firm's conflict check can and can't say when someone in the story has no name.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path fill='%23fff' stroke='%231e3a5f' stroke-width='2' stroke-dasharray='4 3' d='M16 3a6 6 0 0 1 3 11l7 15H6l7-15a6 6 0 0 1 3-11z'/></svg>">
 <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
@@ -15,7 +15,7 @@
     <header class="intro">
       <h1>“No match” can hide someone you already represent.</h1>
       <div class="lead">
-        <p><span id="lead"></span> <a id="source" target="_blank" rel="noreferrer"></a></p>
+        <p><span id="lead"></span> <a id="source" target="_blank" rel="noreferrer">Your sample</a></p>
         <div class="tabs" role="group" aria-label="Choose a story">
           <button data-story="dana" aria-pressed="true">Dana’s family</button>
           <button data-story="luis" aria-pressed="false">Luis’s injury</button>
@@ -24,24 +24,50 @@
     </header>
     <svg id="scene" role="img" aria-labelledby="sceneTitle"><title id="sceneTitle"></title></svg>
     <div class="counter">
-      <p id="answer" aria-live="polite"></p>
+      <p id="answer" aria-live="polite"><noscript>This page needs JavaScript to run the check.</noscript></p>
       <div class="actions" id="actions"></div>
       <div class="small">
-        <span>The replies and firm records are made up. This isn’t your live product.</span>
-        <button id="pause" aria-pressed="false">Pause</button>
+        <span>Made-up replies and firm records. Not your live product.</span>
+        <button id="pause">Pause</button>
       </div>
     </div>
   </section>
 
-  <section class="records" id="records">
-    <h2>Now change what the firm knows.</h2>
-    <div class="cols">
-      <div><h3 id="askedBy"></h3><div id="supplied"></div></div>
-      <div><h3>In the filing cabinet</h3><div id="cards"></div><button id="add" class="quiet">Add a card</button></div>
+  <section class="bench" id="bench">
+    <header>
+      <h2 id="benchTitle" tabindex="-1">Your turn at the desk.</h2>
+      <div class="tabs" role="group" aria-label="Choose a story">
+          <button data-story="dana" aria-pressed="true">Dana’s family</button>
+          <button data-story="luis" aria-pressed="false">Luis’s injury</button>
+        </div>
+    </header>
+    <p class="try">What if…</p>
+    <div class="whatifs" id="whatifs"></div>
+    <div class="desk">
+      <div id="tags"></div>
+      <div class="outcome">
+        <svg id="benchFolder" viewBox="-6 -270 262 274" aria-hidden="true"></svg>
+        <p id="verdict" aria-live="polite"></p>
+      </div>
     </div>
-    <button id="rerun" class="go">Run it again</button>
-    <p class="note">Matches exact names and listed former names. Nicknames and near spellings won’t match.</p>
+    <div class="drawer">
+      <div id="cards"><button id="add">Add a client</button></div>
+      <div class="front">The firm’s clients</div>
+    </div>
+    <div class="after">
+      <button id="replay" class="go">Play it at the front desk</button>
+      <button id="reset" class="quiet">Reset</button>
+      <p>Exact names and listed former names only. One wrong letter hides a match.</p>
+    </div>
   </section>
+
+  <section class="fifteen">
+    <h2>Someone is blank in five of your 15 sample memos.</h2>
+    <p>My reading, against each page’s own list. Three more could go either way. Open any folder.</p>
+    <div id="samples"></div>
+    <div id="quote" aria-live="polite"></div>
+  </section>
+  <footer>Made for Jurova by Abdallah Safi. Independent, and not legal advice.</footer>
 </main>
 <script type="module" src="src/main.js"></script>
 </body>

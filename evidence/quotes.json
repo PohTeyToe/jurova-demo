@@ -1,16 +1,14 @@
-{ "read": "2026-12-22T12:25Z",
+{
+  "read": "2026-12-22",
   "quotes": [
     { "url": "https://jurova.ai/", "text": "Every name is checked before anyone at your firm reads the story." },
-    { "url": "https://jurova.ai/", "text": "Automatic check: no match in your firm's earlier intakes." },
-    { "url": "https://jurova.ai/", "text": "Their two children, aged seven and ten, live with Dana in the family home" },
-    { "url": "https://jurova.ai/for/family-law", "text": "The children, by name." },
-    { "url": "https://jurova.ai/for/family-law", "text": "Ella and Sam Whitfield (children)." },
-    { "url": "https://jurova.ai/for/family-law", "text": "The two children, Ella (10) and Sam (7)" },
+    { "url": "https://jurova.ai/", "text": "Screened on the names they confirmed after the story" },
+    { "url": "https://jurova.ai/intake", "text": "What is unknown is marked unknown." },
+    { "url": "https://jurova.ai/for/family-law", "text": "Ella and Sam Whitfield (children). Mark's parents, who hold a loan against the home." },
+    { "url": "https://jurova.ai/for/family-law", "text": "to stay in the house until the school year ends" },
+    { "url": "https://jurova.ai/for/family-law", "text": "Parents and in-laws, who often fund the case or hold title to the home." },
     { "url": "https://jurova.ai/for/family-law", "text": "A possible match keeps the story closed until a lawyer decides" },
-    { "url": "https://jurova.ai/for/personal-injury", "text": "The pickup driver (name on the police report; Luis has the report number)." },
+    { "url": "https://jurova.ai/for/personal-injury", "text": "a pickup truck struck his car from behind" },
     { "url": "https://jurova.ai/for/personal-injury", "text": "The other driver, and the registered owner of the vehicle if different." }
-  ],
-  "absent": [
-    { "url": "https://jurova.ai/", "text": "Ella" },
-    { "url": "https://jurova.ai/", "text": "Sam Whitfield" }
-  ] }
+  ]
+}
