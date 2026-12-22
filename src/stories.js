@@ -7,8 +7,7 @@ const memo = (slug) => `https://jurova.ai/for/${slug}`;
 export const stories = {
   dana: {
     tab: 'Family', folder: 'Dana’s story', link: memo('family-law'),
-    title: 'Two people have no name. One could already be your client.',
-    lead: 'Mark’s parents hold a loan against the home. The memo doesn’t name them.',
+    lead: 'Two people have no name: Mark’s parents, who hold a loan against the home.',
     ask: 'Ask Dana their names',
     people: [
       { name: 'Dana Whitfield', role: 'new client', look: 'dana' },
@@ -27,8 +26,7 @@ export const stories = {
   },
   luis: {
     tab: 'Injury', folder: 'Luis’s story', link: memo('personal-injury'),
-    title: 'One name is only on a police report. It could already be your client’s.',
-    lead: 'The adjuster’s name is on a voicemail. Neither insurer is named.',
+    lead: 'Two insurers have no name. Two more names sit in a police report and a voicemail.',
     ask: 'Get the names',
     people: [
       { name: 'Luis Ortega', role: 'new client', look: 'luis' },
@@ -47,8 +45,7 @@ export const stories = {
   },
   tomasz: {
     tab: 'Bankruptcy', folder: 'Tomasz’s story', link: memo('bankruptcy-and-insolvency'),
-    title: 'One person has no name. She could already be your client.',
-    lead: 'Tomasz’s wife co-owns the home. The memo doesn’t name her.',
+    lead: 'One person has no name: Tomasz’s wife, who co-owns the home.',
     ask: 'Ask Tomasz her name',
     notDrawn: 'the creditors and lawyers the memo mentions',
     people: [
@@ -65,8 +62,7 @@ export const stories = {
   },
   grace: {
     tab: 'Real estate', folder: 'Grace’s story', link: memo('real-estate-law'),
-    title: 'Four parties have no name. One could already be your client.',
-    lead: 'The memo doesn’t name either agent or either brokerage.',
+    lead: 'Four parties have no name: both agents and both brokerages.',
     ask: 'Ask Grace the names',
     notDrawn: 'the seller, the lender and the seller’s lawyer',
     people: [

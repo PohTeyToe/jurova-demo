@@ -82,7 +82,8 @@ test('a known client the reply does not reach is missed, whatever else was edite
     swap.replies[at] = swap.records.at(-1).name = 'Alex Park';
     const r = resolve(swap, { asked: true });
     assert.deepEqual([r.folder, r.matches.length, r.missed.length, r.files.length], ['sealed', 1, 1, 2]);
-    assert.match(text(r), new RegExp(`“Alex Park” is on a client’s card.*is ${client}, a client`));
+    assert.match(text(r), new RegExp(`^Possible match: “Alex Park” is on your client’s card\\. .*is ${client}, a client`));
+    assert.match(resolve(swap, { sent: true }).big[0], /^Minute forty: “Alex Park” comes up/);
     assert.ok(!text(r).includes(stories[key].hit.because));
   }
 });
@@ -112,13 +113,14 @@ test('the scripted reason needs the right role and card', () => {
   const own = newState('luis');
   own.records[1].out = true;
   own.records.at(-1).former = 'Carla Dunn';
-  assert.match(text(resolve(own, { asked: true })), /“Carla Dunn” is on a client’s card/);
+  assert.match(text(resolve(own, { asked: true })), /“Carla Dunn” is on your client’s card/);
 });
 test('two matches name both and show both files', () => {
   const state = newState('dana');
   state.records.at(-1).name = 'Peter Whitfield';
   for (const step of [{ asked: true }, { sent: true }]) assert.equal(resolve(state, step).files.length, 2);
   assert.match(resolve(state, { sent: true }).big[0], /Peter Whitfield and June Harlow come up/);
+  assert.match(resolve(state, { asked: true }).big[0], /^Possible match: “Peter Whitfield” is on your client’s card\.$/);
 });
 test('exact only: capitals, spaces and invisible characters are ignored, near spellings are not', () => {
   const rec = [{ name: 'June Harlow', former: '' }];
@@ -145,6 +147,10 @@ test('everyone the injury memo lists is on the desk, and stories that leave some
 test('the page says the firm is made up and claims nothing about the live product', async () => {
   const [page, ...src] = await Promise.all(['index.html', 'src/main.js', 'src/result.js', 'src/stories.js'].map((f) => readFile(new URL(`../${f}`, import.meta.url), 'utf8')));
   assert.match(page, /made-up law firm, using your public sample memos[\s\S]*id="scene"/);
+  // One headline for every story, and what it is about sits right above it.
+  const headline = '“No match” can hide someone you already represent.';
+  assert.ok(page.includes(`<p class="kicker">A made-up law firm, using your public sample memos. It checks exact names only.</p>\n        <h1>${headline}</h1>`));
+  assert.ok(page.includes(`og:title" content="${headline}"`));
   assert.doesNotMatch([page, ...src].join(''), /can say it too|does that for people|your (product|check|software) (misses|can|does|should)/i);
 });
 test('long names are compared in full', () => {
@@ -169,13 +175,13 @@ test('retyping a reply in capitals still gets it quoted when someone else matche
     assert.ok(text(r).includes(i === stories[key].hit.at ? `“${shout}” is ` : `No client file under “${shout}”.`), text(r));
   }
 });
-test('two files: both people are in the words, the story’s client is shown first', () => {
+test('two files: both people are in the words, the visitor’s client is shown first', () => {
   for (const key of keys) for (const i of blanksOf(key)) {
     const { at, client } = stories[key].hit, state = newState(key);
     if (i === at) continue;
     state.records.at(-1).name = state.replies[i];
     const r = resolve(state, { asked: true });
-    assert.deepEqual(r.files.map((f) => f.record.name), [client, state.replies[i]]);
+    assert.deepEqual(r.files.map((f) => f.record.name), [state.replies[i], client]);
     assert.ok(text(r).includes(`“${state.replies[i]}”`) && text(r).includes(client.split(' ')[0]), text(r));
   }
 });

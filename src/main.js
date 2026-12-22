@@ -1,7 +1,7 @@
 import { stories } from './stories.js';
 import { samples } from './samples.js';
 import { isBlank } from './check.js';
-import { newState, tryWhatIf, resolve } from './result.js';
+import { newState, tryWhatIf, resolve, who } from './result.js';
 import { Scene, SMALL } from './scene.js';
 import { el, paintFigure, paintFolder } from './figures.js';
 
@@ -82,7 +82,6 @@ async function play(before, result, walk) {
 function open(key, how) {
   state = newState(key);
   const { story, scope } = resolve(state);
-  $('title').textContent = story.title;
   $('lead').textContent = story.lead;
   document.querySelectorAll('.scope').forEach((n) => { n.textContent = scope; });
   $('source').href = story.link;
@@ -129,11 +128,21 @@ function drawBench() {
     show({}, { quiet: true });
     $('whatifs').children[k].focus({ preventScroll: true });
   } })));
+  // One box for the visitor's own name: it fills the name plate and the client card together.
+  const { at } = story.hit, { role, supplied } = story.people[at], own = state.records.find((r) => r.own);
+  bench.me = input({ placeholder: 'your name', ariaLabel: `Your name, as ${who(role)} and a client` }, (v) => {
+    own.name = v;
+    state.replies[at] = isBlank(v) ? supplied : v;
+    bench.tags.find((t) => t.i === at).field.value = state.replies[at];
+    bench.own.value = v;
+  });
+  $('whatifs').append(make('label', {}, bench.me, `is ${who(role)} and a client`));
   $('cards').replaceChildren(...state.records.map((record) => {
     const card = make('div', { className: 'card' });
     bench.cards.push({ record, card });
     if (record.own) {
-      card.append(make('label', { textContent: 'Your client' }, input({ value: record.name, placeholder: 'any name' }, (v) => { record.name = v; })),
+      bench.own = input({ value: record.name, placeholder: 'any name' }, (v) => { record.name = v; });
+      card.append(make('label', { textContent: 'Your client' }, bench.own),
         make('label', { textContent: 'Former name' }, input({ value: record.former }, (v) => { record.former = v; })));
       return card;
     }
@@ -167,7 +176,10 @@ function readBench() {
   const sealed = result.folder === 'sealed' ? 1 : 0;
   bench.folder.seal(sealed);
   bench.folder.sheet(sealed);
-  [...$('whatifs').children].forEach((b, k) => b.setAttribute('aria-pressed', JSON.stringify(state) === JSON.stringify(tryWhatIf(state.key, k))));
+  const mine = bench.own.value, both = !isBlank(mine) && mine === state.replies[result.story.hit.at];
+  if (document.activeElement !== bench.me) bench.me.value = both ? mine : '';
+  bench.me.parentNode.classList.toggle('on', both);
+  $('whatifs').querySelectorAll('button').forEach((b, k) => b.setAttribute('aria-pressed', JSON.stringify(state) === JSON.stringify(tryWhatIf(state.key, k))));
   print($('verdict'), result);
 }
 

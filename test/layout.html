@@ -61,6 +61,18 @@ async function table() {
   }
   await click($('.clear')[0]); await press('Play it'); agree('cleared'); n++;
   if (!said('#answer').includes('One is still blank')) bad.add('clearing did not blank the person');
+  // One box puts the visitor's own name on the plate and on the client card, and undoes both.
+  for (const key of KEYS) {
+    await click($(`[data-story=${key}]`)[0]);
+    const { at, client } = stories[key].hit, plate = stories[key].people.slice(0, at).filter((p) => !p.name).length;
+    const fields = () => [$('#tags input')[plate].value, $('#cards input')[0].value].join('|'), before = fields();
+    $('#whatifs input')[0].focus(); type('#whatifs input', 0, 'Alex Park');
+    if (fields() !== 'Alex Park|Alex Park') bad.add(`${key}: own name filled ${fields()}`);
+    await press('Play it'); agree(`${key} own name`); n++;
+    if (!said('#answer').startsWith('Possible match: “Alex Park” is on your client’s card.') || !said('#answer').includes(client)) bad.add(`${key} own name: ${said('#answer')}`);
+    $('#whatifs input')[0].focus(); type('#whatifs input', 0, '');
+    if (fields() !== before) bad.add(`${key}: emptying the own name left ${fields()}`);
+  }
   // Two files at once, and a finished result survives crossing the small-screen width.
   await click($('[data-story=dana]')[0]); type('#cards input', 0, 'Peter Whitfield'); await press('Play it');
   const kept = said('#answer');
@@ -82,7 +94,7 @@ function fits(where) {
     if (p !== q && b.left < f.right && f.left < b.right && b.top < f.bottom && f.top < b.bottom) bad.add(`${width} ${where}: a clear button covers another plate`);
   }
   if (box($('#verdict')[0]).width < (width < 360 ? 160 : 200)) bad.add(`${width} ${where}: verdict is ${Math.round(box($('#verdict')[0]).width)} wide`);
-  for (const e of $('#scene text,.tag button,#answer .line,#answer small,#verdict .line,#quote,.tag label,.none,.card,button')) {
+  for (const e of $('#scene text,.tag button,#answer .line,#answer small,#verdict .line,#quote,.kicker,h1,#whatifs label,.tag label,.none,.card,button')) {
     const r = box(e), panel = e.ownerSVGElement && e.parentNode.querySelector('rect') && box(e.parentNode.querySelector('rect'));
     if (r.width && (r.left < -1 || r.right > width + 1)) bad.add(`${width} ${where}: "${e.textContent.slice(0, 30)}" is cut off`);
     if (r.width && panel && (r.left < panel.left - 1 || r.right > panel.right + 1)) bad.add(`${width} ${where}: "${e.textContent}" leaves its panel`);
@@ -129,7 +141,7 @@ async function short() {
       const where = `${w}x${h} ${key} ${what}`, low = Math.round(box($('#actions')[0]).bottom), top = Math.min(...$('#scene > g:not(:empty)').map((e) => box(e).top));
       // Nothing between the headline and the wall may repaint it.
       for (let e = $('h1')[0]; !e.matches('.office'); e = e.parentElement) if (frame.contentWindow.getComputedStyle(e).backgroundColor !== 'rgba(0, 0, 0, 0)') bad.add(`${where}: the wall behind the headline is repainted`);
-      if (low > h) (what === 'sent' && w === 390 ? notes : { push: (t) => bad.add(t) }).push(`${where}: buttons end at ${low}`);
+      if (low > h) bad.add(`${where}: buttons end at ${low}`);
       if (top < box($('.tabs')[0]).bottom - 1) bad.add(`${where}: the scene covers the tabs`);
       for (const e of $('#scene text, main :not(svg *)')) {
         if (!e.textContent.trim() || (!e.ownerSVGElement && ![...e.childNodes].some((c) => c.nodeType === 3 && c.data.trim()))) continue;
