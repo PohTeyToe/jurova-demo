@@ -14,11 +14,11 @@ export const stories = {
       { name: 'Dana Whitfield', role: 'new client', look: 'dana' },
       { name: 'Ella Whitfield', role: 'child', look: 'girl' },
       { name: 'Sam Whitfield', role: 'child', look: 'boy' },
-      { name: 'Mark Whitfield', role: 'husband', look: 'mark' },
+      { name: 'Mark Whitfield', role: 'spouse', look: 'mark' },
       { name: '', role: 'Mark’s father', look: 'father', supplied: 'Peter Whitfield' },
       { name: '', role: 'Mark’s mother', look: 'mother', supplied: 'June Harlow' },
     ],
-    hit: { at: 5, client: 'June Harlow', link: 'Also Mark’s mother, who lent against Dana’s home' },
+    hit: { at: 5, client: 'June Harlow', link: 'Also Mark’s mother, who holds a loan on the home' },
     whatIfs: [
       { text: 'Dana spells it “Harlowe”', change: { reply: 'June Harlowe' } },
       { text: 'Dana can’t recall her name', change: { reply: '' } },
