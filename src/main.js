@@ -1,7 +1,7 @@
 import { stories } from './stories.js';
 import { samples } from './samples.js';
 import { isBlank } from './check.js';
-import { newState, tryWhatIf, resolve, who } from './result.js';
+import { newState, tryWhatIf, setClient, replyFor, resolve, about, short, who } from './result.js';
 import { Scene, SMALL } from './scene.js';
 import { el, paintFigure, paintFolder } from './figures.js';
 
@@ -69,7 +69,7 @@ async function play(before, result, walk) {
     await Promise.all(open.map((i) => scene.setName(scene.dolls[i], people[i])));
     if (sent) scene.stand(people); else await scene.checkAll(people, open);
   }
-  for (const [k, file] of result.files.slice(0, scene.L.files).entries()) await scene.showFile(file, k);
+  if (result.files.length) await scene.showFiles(result.files);
   if (result.folder === 'sealed') await scene.sealFolder();
   print($('answer'), result);
   const again = ['Start over', () => show()], own = ['Try your own names', toBench];
@@ -91,7 +91,7 @@ function open(key, how) {
   show({}, how);
 }
 
-const BOTH = 'Whatever you type goes on both the name plate and the client card.';
+const SWAP = 'What you type replaces the story’s client, on the name plate and on the card. Clear it to undo.';
 // ---- The practice desk shows the same result, live. Any change also puts the front desk back to its start.
 let bench;
 function drawBench() {
@@ -107,16 +107,16 @@ function drawBench() {
     bench.tags.push({ i, fill: paintFigure(svg, p.look, false, false).fill });
     const field = input({ value: state.replies[i], placeholder: 'no name' }, (v) => { state.replies[i] = v; });
     // One button on the plate clears the name, or puts back what was there.
-    let kept = p.supplied;
+    const tag = bench.tags.at(-1);
     field.onchange = () => { if (isBlank(field.value)) field.value = ''; };
     const clear = make('button', { className: 'clear', onclick: () => {
       const blank = isBlank(state.replies[i]);
-      if (!blank) kept = state.replies[i];
-      field.value = state.replies[i] = blank ? kept : '';
+      if (!blank) tag.kept = state.replies[i];
+      field.value = state.replies[i] = blank ? tag.kept ?? replyFor(state, i) : '';
       changed();
     } }), none = make('p', { className: 'none', textContent: 'No name yet' });
     const icon = el('path', {}, el('svg', { viewBox: '0 0 20 20', 'aria-hidden': 'true' }, clear));
-    Object.assign(bench.tags.at(-1), { role: p.role, field, clear, icon, none });
+    Object.assign(tag, { role: p.role, field, clear, icon, none });
     return [make('div', { className: 'tag' }, make('div', { className: 'plate' }, make('label', {}, svg, field, make('span', { textContent: p.role })), clear), none)];
   }));
   $('tags').style.setProperty('--n', bench.tags.length);
@@ -129,27 +129,20 @@ function drawBench() {
     show({}, { quiet: true });
     $('whatifs').children[k].focus({ preventScroll: true });
   } })));
-  // One box for the visitor's own name: it fills the name plate and the client card together.
-  const { at } = story.hit, { role, supplied } = story.people[at], own = state.records.find((r) => r.own);
-  bench.me = input({ placeholder: 'your name', ariaLabel: `Your name, as ${who(role)} and a client`, ariaDescription: BOTH }, (v) => {
-    own.name = v;
-    state.replies[at] = isBlank(v) ? supplied : v;
-    bench.tags.find((t) => t.i === at).field.value = state.replies[at];
-    bench.own.value = v;
+  const { at } = story.hit, role = who(story.people[at].role), tag = bench.tags.find((t) => t.i === at);
+  const me = bench.me = input({ placeholder: 'your name', ariaLabel: `Your name, as ${role} and a client`, ariaDescription: SWAP }, (v) => {
+    setClient(state, v);
+    tag.field.value = state.replies[at];
+    delete tag.kept;
   });
-  $('whatifs').append(make('label', {}, bench.me, `is ${who(role)} and a client`), make('p', { textContent: BOTH }));
+  me.onchange = () => { if (isBlank(me.value)) me.value = ''; };
+  $('whatifs').append(make('label', {}, me, make('span', { textContent: `is ${role} and a client` })), make('p', { textContent: SWAP }));
   $('cards').replaceChildren(...state.records.map((record) => {
-    const card = make('div', { className: 'card' });
-    bench.cards.push({ record, card });
-    if (record.own) {
-      bench.own = input({ value: record.name, placeholder: 'any name' }, (v) => { record.name = v; });
-      card.append(make('label', { textContent: 'Your client' }, bench.own),
-        make('label', { textContent: 'Former name' }, input({ value: record.former }, (v) => { record.former = v; })));
-      return card;
-    }
-    const pull = make('button', { onclick: () => { record.out = !record.out; changed(); } });
-    bench.cards.at(-1).pull = pull;
-    card.append(make('strong', { className: 'hand', textContent: record.name }), make('p', { textContent: record.former ? `was ${record.former}` : '' }), make('p', { textContent: record.about }), pull);
+    const name = make('strong', { className: 'hand' }), note = make('p'), pull = make('button', { onclick: () => { record.out = !record.out; changed(); } });
+    // Its room is always kept, so a match doesn't move the page.
+    const link = make('p', { className: 'link', textContent: record.real ? story.hit.link : '' });
+    const card = make('div', {}, name, note, link, pull);
+    bench.cards.push({ record, card, name, note, link, pull });
     return card;
   }));
   readBench();
@@ -168,18 +161,19 @@ function readBench() {
     icon.setAttribute('d', blank ? 'M4 8h8a4 4 0 0 1 0 8H8M8 4 4 8l4 4' : 'M5 5l10 10M15 5 5 15');
     field.style.setProperty('--len', field.value.length || 1);
   }
-  for (const { record, card, pull } of bench.cards) {
-    card.className = `card ${record.out ? 'out' : result.files.find((f) => f.record === record)?.state ?? ''}`;
-    if (!pull) continue;
+  for (const { record, card, name, note, link, pull } of bench.cards) {
+    const file = result.files.find((f) => f.record === record);
+    card.className = `card ${record.out ? 'out' : file?.state ?? ''}`;
+    name.textContent = short(record.name);
+    note.textContent = about(record);
+    link.style.visibility = file?.link ? 'visible' : 'hidden';
     pull.textContent = record.out ? 'Put back' : 'Take out';
-    pull.setAttribute('aria-label', `${pull.textContent} ${record.name}`);
+    pull.setAttribute('aria-label', `${pull.textContent} ${name.textContent}`);
   }
   const sealed = result.folder === 'sealed' ? 1 : 0;
   bench.folder.seal(sealed);
   bench.folder.sheet(sealed);
-  const mine = bench.own.value, both = !isBlank(mine) && mine === state.replies[result.story.hit.at];
-  if (document.activeElement !== bench.me) bench.me.value = both ? mine : '';
-  bench.me.parentNode.classList.toggle('on', both);
+  bench.me.parentNode.classList.toggle('on', !isBlank(bench.me.value));
   $('whatifs').querySelectorAll('button').forEach((b, k) => b.setAttribute('aria-pressed', JSON.stringify(state) === JSON.stringify(tryWhatIf(state.key, k))));
   print($('verdict'), result);
 }

@@ -1,9 +1,10 @@
 // The front desk. Visitor text only ever goes in through textContent.
-import { drawerFor, tidy } from './check.js';
+import { drawerFor } from './check.js';
+import { about, short } from './result.js';
 import { el, fitText, paintFigure, paintFolder, cellWidth } from './figures.js';
 
-const WIDE = { w: 1440, h: 400, desk: 372, folder: [52, 372, .98], dolls: [622, 380, 620, 1.16], cab: [952, 26, 1, 2], file: [950, 30, 1.12], door: 1336, clock: [622, 74, 64, 26], flag: 19, files: 2, name: 17 };
-const TALL = { w: 390, h: 246, desk: 230, folder: [12, 122, .5], dolls: [195, 240, 382, .515], cab: [186, 4, .47, 3], file: [172, 4, .84], door: null, clock: [43, 74, 25, 40], flag: 23.4, files: 1, name: 23.5 };
+const WIDE = { w: 1440, h: 400, desk: 372, folder: [52, 372, .98], dolls: [622, 380, 620, 1.16], cab: [952, 26, 1, 2], file: [950, 30, 1.12], door: 1336, clock: [622, 74, 64, 26], flag: 19, name: 17 };
+const TALL = { w: 390, h: 246, desk: 230, folder: [12, 122, .5], dolls: [195, 240, 382, .515], cab: [186, 4, .47, 3], file: [172, 4, .84], door: null, clock: [43, 74, 25, 40], flag: 23.4, name: 23.5 };
 export const SMALL = '(max-width:1100px)';
 const RANGE = ['A–D', 'E–H', 'I–M', 'N–R', 'S–V', 'W–Z'];
 const FLAG = { nofile: ['no match', '#5c6675'], match: ['match', '#b3261e'], missed: ['missed', '#8a4b00'], unnamed: ['no name', '#16263d'] };
@@ -199,16 +200,21 @@ export class Scene {
     });
   }
 
-  // Two whole files fit one above the other on a wide screen. A phone has room for one.
-  async showFile({ record, via, state }, k) {
-    const [x, top, s] = this.L.file, y = top + 128 * s * k;
-    const g = el('g', { class: 'file' }, this.top);
-    el('path', { d: 'M0 0h142l12 16h100v108H0z', fill: FLAG[state][1] }, g);
+  // One sheet from the cabinet: a client's file, or a line for each client when more than one comes up.
+  async showFiles(files) {
+    const [x, y, s] = this.L.file, one = files.length === 1;
+    const g = el('g', { class: 'file' }, this.top), missed = files[0].state === 'missed';
+    el('path', { d: 'M0 0h142l12 16h100v108H0z', fill: FLAG[files[0].state][1] }, g);
     el('rect', { x: 8, y: 24, width: 238, height: 92, fill: '#fffdf7' }, g);
-    el('text', { x: 14, y: 17, 'font-size': 15, 'font-weight': 700, fill: '#fff' }, g, state === 'missed' ? 'Still a client' : 'Current client');
-    const name = tidy(record.name), former = tidy(record.former);
-    const rows = via === 'former' && name ? [name, `was ${former}`] : [name || former, name ? record.about : 'a former name'];
-    rows.forEach((text, n) => fitText(el('text', { x: 20, y: 60 + n * 32, class: n ? '' : 'hand', 'font-weight': n ? 600 : 400, fill: '#16263d' }, g), text, 214, n ? 18 : 30, n ? 15 : 18));
+    el('text', { x: 14, y: 17, 'font-size': 15, 'font-weight': 700, fill: '#fff' }, g, missed ? 'Still a client' : one ? 'Current client' : 'Current clients');
+    // What ties the client to the story goes right under their own line.
+    const rows = files.flatMap(({ record, state, link }) => [
+      { text: one ? about(record) : `${short(record.name)}, ${state === 'missed' ? 'still a client' : about(record).split(', ')[0]}`, 'font-weight': 600, fill: '#16263d' },
+      ...(link ? link.split(/(?<=,) /) : []).map((text) => ({ text, 'font-weight': 750, fill: '#b3261e' }))]);
+    let line = 26;
+    if (one) fitText(el('text', { x: 20, y: (line += 26) - 4, class: 'hand', fill: '#16263d' }, g), files[0].record.name, 214, 28, 18);
+    const step = Math.min(19, (114 - line) / rows.length);
+    for (const { text, ...look } of rows) fitText(el('text', { x: 20, y: line += step, ...look }, g), text, 214, 16, 14.5);
     await this.tween(380, (t) => { g.setAttribute('transform', `translate(${x} ${y + (1 - t) * 90}) scale(${s})`); g.setAttribute('opacity', t); });
   }
 

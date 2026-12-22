@@ -22,12 +22,13 @@ Independent work by Abdallah Safi. It isn't connected to Jurova's product and ma
 
 - Exact names and listed former names only. The full text is compared; only what is printed gets shortened. Capitals, extra spaces and invisible characters are ignored. Nicknames, initials and near spellings don't match.
 - The page doesn't judge whether typed text is a name. Only a cleared field, or one with no letters or digits, counts as blank. Anything else is searched and quoted back.
-- A person is shown as missed when the story knows they are a client and the reply reaches no card. A reply on another client's card is described as the name given, and matched to that client.
-- "[your name] is Mark’s mother and a client" fills the name plate and the client card together, whatever is typed.
+- Each story has one real client, held on one record in `src/result.js`. If their card is in the cabinet and the name on their plate doesn't reach it, they are shown as missed.
+- "[your name] is Mark’s mother and a client" replaces that client: who they are, their card and the reply. Clearing the box brings the story's own client back.
+- A name that fits two client cards brings up both.
 - Both desks print one result, from `src/result.js`. It never says a lawyer may read the story.
 - The desk shows the people listed in `src/stories.js`. For bankruptcy and real estate the page says who in the memo isn't drawn.
 - Not legal advice. A match only means a lawyer should look.
 
 ## Run
 
-`npm start`, then open http://localhost:5100. `npm test` runs the logic tests. http://localhost:5100/test/layout.html clicks through every story, what-if and choice on the real page, then sweeps widths from 320 to 1440 and three short windows. It takes about ten seconds. Add `?still` to the page address to see it without motion. There is nothing to install. Font licences are in `fonts/LICENSE.txt`.
+`npm start`, then open http://localhost:5100. `npm test` runs the logic tests. http://localhost:5100/test/layout.html clicks through every story, what-if and choice on the real page, then sweeps widths from 320 to 1440 and four window sizes. It takes about ten seconds. Add `?still` to the page address to see it without motion. There is nothing to install. Font licences are in `fonts/LICENSE.txt`.

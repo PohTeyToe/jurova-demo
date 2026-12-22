@@ -75,10 +75,9 @@ h2:focus{outline:none}
 #cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:0 14px}
 .card{position:relative;min-width:0;background:var(--paper);border-radius:4px 4px 0 0;border-top:12px solid var(--gold);padding:12px 16px 14px;margin-top:14px;transition:transform .3s,background .2s}
 .card.missed{border-top-color:#8a4b00;background:#ffeac4}
-.card strong{display:block;font:25px/1.1 Hand,cursive}
-.card label{font-size:14px;display:block}
-.card input{display:block;width:100%;border:0;border-bottom:1px solid #8b8172;border-radius:0;background:none;font:23px/1.2 Hand,cursive;min-height:44px;padding:2px 0}
+.card strong{display:block;overflow-wrap:anywhere;font:25px/1.1 Hand,cursive}
 .card p{font-size:14px;margin:6px 0 0;min-height:1.45em}
+.card .link{font-weight:700;color:var(--red)}
 .card button{background:none;border:0;padding:0;text-decoration:underline;min-height:44px;font-weight:650}
 .card.match{border-top-color:var(--red);background:#ffe9df;transform:translateY(-22px);box-shadow:0 22px 0 #ffe9df}
 .card.out{background:none;color:#fff;border:2px dashed #9fb2cc}
@@ -131,7 +130,8 @@ footer a{color:inherit}
  .small{font-size:13px}
  .bench{padding:60px 16px 0}
  .whatifs>*{flex:1 1 100%}
- .whatifs input{flex:1 1 90px}
+ .whatifs label{flex-wrap:wrap;gap:4px 10px;padding:6px 12px 8px}
+ .whatifs input{flex:1 1 150px}
  .desk{padding:20px 12px 0}
  #tags{flex:1 1 100%;flex-wrap:wrap;justify-content:center}
  .tag{width:min(168px,calc(50% - 8px))}
@@ -142,7 +142,6 @@ footer a{color:inherit}
  #cards{grid-template-columns:1fr 1fr;gap:0 8px}
  #verdict{min-height:5.5em}
  .card{padding:8px 10px}
- .card input{font-size:20px}
  .front{margin:0 -10px;padding:12px 14px}
  .fifteen{padding:80px 16px 0}
 }

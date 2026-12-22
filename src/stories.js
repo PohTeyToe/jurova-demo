@@ -1,6 +1,7 @@
 // The four sample memos on jurova.ai that leave someone on their own conflict-check list unnamed.
 // The memos are fictional. Everything under `supplied`, and every client record, is made up here.
-// `supplied` is who the person really is. `hit` says which of them is a client, and why that matters.
+// `supplied` is who the person really is. `hit` says which of them is a client, and
+// `link` ties that client's unrelated file to this story.
 // `where`: the memo doesn't print the name but says where it is held.
 // `notDrawn` lists anyone in the memo who isn't on the desk, and both desks say so.
 const memo = (slug) => `https://jurova.ai/for/${slug}`;
@@ -17,7 +18,7 @@ export const stories = {
       { name: '', role: 'Mark’s father', look: 'father', supplied: 'Peter Whitfield' },
       { name: '', role: 'Mark’s mother', look: 'mother', supplied: 'June Harlow' },
     ],
-    hit: { at: 5, client: 'June Harlow', because: 'Dana wants to stay in the house. June’s loan is against it.' },
+    hit: { at: 5, client: 'June Harlow', link: 'Also Mark’s mother, who lent against Dana’s home' },
     whatIfs: [
       { text: 'Dana spells it “Harlowe”', change: { reply: 'June Harlowe' } },
       { text: 'Dana can’t recall her name', change: { reply: '' } },
@@ -36,7 +37,7 @@ export const stories = {
       { name: '', role: 'pickup’s insurer', look: 'rival', company: true, supplied: 'Quillfeather Mutual' },
       { name: '', role: 'adjuster', look: 'adjuster', where: 'voicemail', supplied: 'Owen Tate' },
     ],
-    hit: { at: 3, client: 'Carla Benning', because: 'Carla drove the pickup that hit Luis.' },
+    hit: { at: 3, client: 'Carla Benning', link: 'Also the other driver, who hit Luis’s car' },
     whatIfs: [
       { text: 'Carla’s card lacks her old name', change: { card: { former: '' } } },
       { text: 'The police report is unreadable', change: { reply: '' } },
@@ -53,7 +54,7 @@ export const stories = {
       { name: 'Nowak’s Kitchen Ltd.', role: 'his company', look: 'insurer', company: true },
       { name: '', role: 'Tomasz’s wife', look: 'wife', supplied: 'Helen Brandt' },
     ],
-    hit: { at: 2, client: 'Helen Brandt', because: 'Tomasz signed personal guarantees. Helen co-owns the home.' },
+    hit: { at: 2, client: 'Helen Brandt', link: 'Also Tomasz’s wife, who co-owns his home' },
     whatIfs: [
       { text: 'Tomasz writes “Helene”', change: { reply: 'Helene Brandt' } },
       { text: 'Tomasz leaves it blank', change: { reply: '' } },
@@ -72,7 +73,7 @@ export const stories = {
       { name: '', role: 'seller’s agent', look: 'seller', supplied: 'Victor Lindqvist' },
       { name: '', role: 'seller’s brokerage', look: 'rival', company: true, supplied: 'Larkrow Realty' },
     ],
-    hit: { at: 3, client: 'Victor Lindqvist', because: 'Grace is buying the house. Victor is the seller’s agent.' },
+    hit: { at: 3, client: 'Victor Lindqvist', link: 'Also the seller’s agent, on the other side from Grace' },
     whatIfs: [
       { text: 'Grace writes “Viktor”', change: { reply: 'Viktor Lindqvist' } },
       { text: 'Grace leaves Victor out', change: { reply: '' } },

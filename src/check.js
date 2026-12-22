@@ -6,11 +6,11 @@ export const clean = (text) => tidy((text ?? '').normalize('NFKC')).replace(/[â€
 // Blank means empty, or no letter or digit as typed ("â„¢" is not "TM"). Nothing else is judged.
 export const isBlank = (text) => !/[\p{L}\p{Nd}]/u.test(tidy(text));
 
-export function findRecord(name, records) {
-  if (isBlank(name)) return null;
-  for (const record of records) for (const via of ['name', 'former'])
-    if (!isBlank(record[via]) && clean(record[via]) === clean(name)) return { record, via };
-  return null;
+// Every client card the name fits, not just the first.
+export function findCards(name, records) {
+  if (isBlank(name)) return [];
+  const fits = (text) => !isBlank(text) && clean(text) === clean(name);
+  return records.flatMap((record) => { const via = ['name', 'former'].find((k) => fits(record[k])); return via ? [{ record, via }] : []; });
 }
 
 const DRAWERS = ['AD', 'EH', 'IM', 'NR', 'SV', 'WZ'];
