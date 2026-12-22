@@ -91,7 +91,7 @@ function open(key, how) {
   show({}, how);
 }
 
-const SWAP = 'What you type replaces the story’s client, on the name plate and on the card. Clear it to undo.';
+const SWAP = 'Any text counts as a name. It replaces the story’s client, on the plate and on the card. Clear it to bring back the original client.';
 // ---- The practice desk shows the same result, live. Any change also puts the front desk back to its start.
 let bench;
 function drawBench() {
@@ -216,7 +216,7 @@ $('samples').replaceChildren(...samples.map((s, n) => {
 }));
 
 openSample(samples[0], $('samples').firstChild);
-matchMedia(SMALL).addEventListener('change', () => show(at, { quiet: true }));
+matchMedia(SMALL).addEventListener('change', () => { if (state) show(at, { quiet: true }); });
 // Names are fitted by measuring them, so wait for the lettering, but never more than two seconds.
 Promise.race([
   Promise.allSettled([document.fonts.load('20px Hand'), document.fonts.load('600 20px Archivo')]),

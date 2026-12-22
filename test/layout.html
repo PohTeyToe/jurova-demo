@@ -1,5 +1,5 @@
 <!doctype html><meta charset="utf-8"><title>Click and layout checks</title>
-<p>Drives the real page. ?part=table clicks every story, what-if and choice. ?part=sweep measures widths 360 to 1440. ?part=long types very long names. ?part=files brings up one to four client files. ?part=short checks four window sizes. No part runs all five, in about ten seconds.</p>
+<p>Drives the real page. ?part=table clicks every story, what-if and choice. ?part=sweep measures widths 360 to 1440. ?part=long types very long names. ?part=files brings up one to four client files. ?part=copy checks the page's own words are never cut. ?part=short checks four window sizes. No part runs all six, in about twenty seconds.</p>
 <pre id="out">running</pre>
 <script type="module">
 import { stories, clients } from '../src/stories.js';
@@ -153,6 +153,37 @@ async function files() {
   }
   notes.push(`files: ${n} cases`);
 }
+// The page's own words are never cut, at any width. Only what a visitor types may be.
+async function copy() {
+  const widths = [320, 360, 375, 390, 768, 1366, 1440], lines = () => $('#scene text').map((t) => t.textContent), LONG = 'Alexandria Catherine Montgomery-Fitzgerald';
+  for (width of widths) {
+    step(`copy at ${width}`);
+    frame.width = width; await wait(60); await until(ready, `resize ${width}`);
+    for (const key of KEYS) for (const [k, name] of [[null, ''], [0, ''], [null, 'Carla Dunn'], [null, 'Victor Lindqvist'], [null, 'Helen Brandt'], [null, LONG]]) for (const send of [false, true]) {
+      await click($(`[data-story=${key}]`)[0]);
+      if (k !== null) await click($('#whatifs button')[k]);
+      if (name) type('#whatifs input', 0, name);
+      if (name === LONG) {
+        const { at } = stories[key].hit, plate = stories[key].people.slice(0, at).filter((p) => !p.name).length;
+        $('#tags input').map((_, i) => i).filter((i) => i !== plate).forEach((i, m) => type('#tags input', i, ['Helen Brandt', 'Victor Lindqvist', 'Carla Dunn'][m]));
+      }
+      const where = `${width} ${key} ${k ?? ''}${name} ${send ? 'sent' : 'asked'}`, start = lines();
+      if (start.some((t) => t.includes('…'))) bad.add(`${where} start: cut "${start.filter((t) => t.includes('…'))}"`);
+      await click(action(send ? 1 : 0));
+      const now = lines(), all = $('#scene .file text').map((t) => t.textContent).join(' '), lit = $('.card.match,.card.missed').map((c) => [...c.querySelectorAll('p')].filter((e) => frame.contentWindow.getComputedStyle(e).visibility === 'visible').map((e) => e.textContent).filter(Boolean));
+      if (name !== LONG && now.some((t) => t.includes('…'))) bad.add(`${where}: cut "${now.filter((t) => t.includes('…'))}"`);
+      // Every line on a lit card, the tie to the story included, is on the sheet in full.
+      if (all) for (const [about, link] of lit) {
+        const main = lit.length > 2 && !about.startsWith('was') ? '' : lit.length > 1 ? about.split(', ')[0] : about;
+        if (!all.includes(main) && !all.includes('still a client')) bad.add(`${where}: "${main}" isn't whole in "${all}"`);
+        if (link && !all.includes(link)) bad.add(`${where}: "${link}" isn't whole in "${all}"`);
+      }
+      if (k === null && !all.includes(stories[key].hit.link)) bad.add(`${where}: no "${stories[key].hit.link}"`);
+      fits(`${key} copy`);
+    }
+  }
+  notes.push(`copy: ${widths.length} widths`);
+}
 // Short windows: headline, scene, result and both buttons show together, and no text is under 12px.
 async function short() {
   const sizes = [[1440, 900], [1366, 650], [1536, 730], [390, 664]];
@@ -227,7 +258,7 @@ const begun = performance.now(), part = new URLSearchParams(location.search).get
 try {
   await until(ready, 'load');
   frame.contentWindow.addEventListener('error', (e) => bad.add(`script error: ${e.message}`));
-  for (const [name, run] of Object.entries({ table, files, short, sweep, long })) if (!part || part === name) { frame.width = width = 1440; await wait(30); await run(); }
+  for (const [name, run] of Object.entries({ table, files, copy, short, sweep, long })) if (!part || part === name) { frame.width = width = 1440; await wait(30); await run(); }
 } catch (e) { bad.add(e.message); }
 document.getElementById('out').textContent = `${bad.size ? `FAIL ${bad.size}\n${[...bad].join('\n')}` : 'PASS'}\n${notes.join('; ')} (${Math.round((performance.now() - begun) / 1000)} s)`;
 </script>

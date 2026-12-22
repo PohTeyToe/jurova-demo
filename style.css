@@ -20,7 +20,7 @@ h1{margin:0;font-size:clamp(33px,4.3vw,62px);line-height:1;letter-spacing:-.035e
 .tabs button{white-space:nowrap;border:0;background:none;border-radius:99px;padding:9px 18px;min-height:44px;font-weight:650}
 .tabs [aria-pressed=true]{background:var(--paper)}
 #scene{position:absolute;inset:0;width:100%;height:100%;max-width:1440px;margin:auto;overflow:visible}
-#scene text{font-family:Archivo,sans-serif}
+#scene text{text-rendering:geometricPrecision;font-family:Archivo,sans-serif}
 #scene .hand{font-family:Hand,cursive}
 .counter{background:var(--desk);color:#fff;border-top:10px solid var(--desk2);padding:20px max(40px,calc(50vw - 660px)) 16px;display:grid;grid-template-columns:1fr auto;gap:10px 40px;align-items:center;min-height:var(--counter);position:relative}
 #answer,#verdict,#quote{overflow-wrap:anywhere;min-width:0}

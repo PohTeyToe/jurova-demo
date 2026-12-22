@@ -20,7 +20,7 @@ Independent work by Abdallah Safi. It isn't connected to Jurova's product and ma
 
 ## Limits
 
-- Exact names and listed former names only. The full text is compared; only what is printed gets shortened. Capitals, extra spaces and invisible characters are ignored. Nicknames, initials and near spellings don't match.
+- Exact names and listed former names only. The full text is compared; only typed names get shortened, and only where they are printed. Capitals, extra spaces and invisible characters are ignored. Nicknames, initials and near spellings don't match.
 - The page doesn't judge whether typed text is a name. Only a cleared field, or one with no letters or digits, counts as blank. Anything else is searched and quoted back.
 - Each story has one real client, held on one record in `src/result.js`. If their card is in the cabinet and the name on their plate doesn't reach it, they are shown as missed.
 - "[your name] is Mark’s mother and a client" replaces that client: who they are, their card and the reply. Clearing the box brings the story's own client back.

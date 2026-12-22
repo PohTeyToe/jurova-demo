@@ -29,14 +29,15 @@ const LOOKS = {
 };
 export const cellWidth = (look) => (LOOKS[look].child ? 108 : 124);
 
-// Shrinks text to its panel by real measurement, then shortens it from the middle, so names that
-// differ only at the end still look different. Needs the node in the page.
-export function fitText(node, text, width, max, min) {
+// Shrinks text to its panel by real measurement. The page's own words are never cut. A typed name
+// is, from the middle, so names that differ only at the end still look different. Needs the node in the page.
+export function fitText(node, text, width, max, min, typed = false) {
   node.textContent = text;
   node.setAttribute('font-size', max);
   const wide = node.getComputedTextLength();
   if (wide <= width) return;
-  node.setAttribute('font-size', Math.max(min, max * width / wide));
+  node.setAttribute('font-size', typed ? Math.max(min, max * width / wide) : max * width / wide);
+  if (!typed) return;
   const letters = [...text];
   for (let keep = Math.min(letters.length - 1, 60); keep > 1 && node.getComputedTextLength() > width; keep--)
     node.textContent = `${letters.slice(0, Math.ceil(keep / 2)).join('').trimEnd()}…${letters.slice(-Math.floor(keep / 2)).join('').trimStart()}`;

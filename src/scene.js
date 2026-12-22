@@ -106,7 +106,7 @@ export class Scene {
     const text = words.map((_, k) => [words.slice(0, k + 1).join(' '), words.slice(k + 1).join(' ')])
       .reduce((a, b) => (Math.max(...b.map((t) => t.length)) < Math.max(...a.map((t) => t.length)) ? b : a));
     doll.lines.forEach((line, k) => {
-      fitText(line, text[k], doll.width - 8, 24, this.L.name);
+      fitText(line, text[k], doll.width - 8, 24, this.L.name, person.changed);
       line.setAttribute('fill', named ? '#16263d' : '#b3261e');
     });
     if (!named) { doll.fill(0); return null; }
@@ -207,14 +207,22 @@ export class Scene {
     el('path', { d: 'M0 0h142l12 16h100v108H0z', fill: FLAG[files[0].state][1] }, g);
     el('rect', { x: 8, y: 24, width: 238, height: 92, fill: '#fffdf7' }, g);
     el('text', { x: 14, y: 17, 'font-size': 15, 'font-weight': 700, fill: '#fff' }, g, missed ? 'Still a client' : one ? 'Current client' : 'Current clients');
-    // What ties the client to the story goes right under their own line.
-    const rows = files.flatMap(({ record, state, link }) => [
-      { text: one ? about(record) : `${short(record.name)}, ${state === 'missed' ? 'still a client' : about(record).split(', ')[0]}`, 'font-weight': 600, fill: '#16263d' },
-      ...(link ? link.split(/(?<=,) /) : []).map((text) => ({ text, 'font-weight': 750, fill: '#b3261e' }))]);
+    const width = 214, probe = el('text', { 'font-size': 14.5, 'font-weight': 600, visibility: 'hidden' }, g);
+    const fits = (text) => { probe.textContent = text; return probe.getComputedTextLength() <= width; };
+    const rows = files.flatMap(({ record, state, link }) => {
+      // With three or more clients there is room for names only.
+      const name = short(record.name), tail = state === 'missed' ? 'still a client' : record.former ? `was ${record.former}` : files.length > 2 ? '' : record.about;
+      const whole = one ? about(record) : [name, tail].filter(Boolean).join(', ');
+      const lines = one || fits(whole) || !tail ? [whole] : [name, tail];
+      // What ties the client to the story goes right under their own line.
+      return [...lines.map((text, k) => ({ text, typed: record.typed && !one && !k, 'font-weight': k ? 500 : 600, fill: '#16263d' })),
+        ...(link ? link.split(/(?<=,) /) : []).map((text) => ({ text, 'font-weight': 750, fill: '#b3261e' }))];
+    });
+    probe.remove();
     let line = 26;
-    if (one) fitText(el('text', { x: 20, y: (line += 26) - 4, class: 'hand', fill: '#16263d' }, g), files[0].record.name, 214, 28, 18);
-    const step = Math.min(19, (114 - line) / rows.length);
-    for (const { text, ...look } of rows) fitText(el('text', { x: 20, y: line += step, ...look }, g), text, 214, 16, 14.5);
+    if (one) fitText(el('text', { x: 20, y: (line += 26) - 4, class: 'hand', fill: '#16263d' }, g), files[0].record.name, width, 28, 18, files[0].record.typed);
+    const step = Math.min(19, (111 - line) / rows.length);
+    for (const { text, typed, ...look } of rows) fitText(el('text', { x: 20, y: line += step, ...look }, g), text, width, 16, 14.5, typed);
     await this.tween(380, (t) => { g.setAttribute('transform', `translate(${x} ${y + (1 - t) * 90}) scale(${s})`); g.setAttribute('opacity', t); });
   }
 
