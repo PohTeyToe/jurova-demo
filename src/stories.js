@@ -45,7 +45,7 @@ export const stories = {
   },
   tomasz: {
     tab: 'Bankruptcy', folder: 'Tomasz’s story', link: memo('bankruptcy-and-insolvency'),
-    lead: 'One person has no name: Tomasz’s wife, who co-owns the home.',
+    lead: 'The memo doesn’t name Tomasz’s wife, who co-owns the home.',
     ask: 'Ask Tomasz her name',
     notDrawn: 'the creditors and lawyers the memo mentions',
     people: [
