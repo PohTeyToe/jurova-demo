@@ -91,6 +91,7 @@ function open(key, how) {
   show({}, how);
 }
 
+const BOTH = 'Whatever you type goes on both the name plate and the client card.';
 // ---- The practice desk shows the same result, live. Any change also puts the front desk back to its start.
 let bench;
 function drawBench() {
@@ -130,13 +131,13 @@ function drawBench() {
   } })));
   // One box for the visitor's own name: it fills the name plate and the client card together.
   const { at } = story.hit, { role, supplied } = story.people[at], own = state.records.find((r) => r.own);
-  bench.me = input({ placeholder: 'your name', ariaLabel: `Your name, as ${who(role)} and a client` }, (v) => {
+  bench.me = input({ placeholder: 'your name', ariaLabel: `Your name, as ${who(role)} and a client`, ariaDescription: BOTH }, (v) => {
     own.name = v;
     state.replies[at] = isBlank(v) ? supplied : v;
     bench.tags.find((t) => t.i === at).field.value = state.replies[at];
     bench.own.value = v;
   });
-  $('whatifs').append(make('label', {}, bench.me, `is ${who(role)} and a client`));
+  $('whatifs').append(make('label', {}, bench.me, `is ${who(role)} and a client`), make('p', { textContent: BOTH }));
   $('cards').replaceChildren(...state.records.map((record) => {
     const card = make('div', { className: 'card' });
     bench.cards.push({ record, card });

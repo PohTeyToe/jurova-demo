@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { tidy, clean, isBlank, findRecord, drawerFor } from '../src/check.js';
 import { stories, clients } from '../src/stories.js';
 import { samples } from '../src/samples.js';
-import { newState, tryWhatIf, resolve, GUIDE } from '../src/result.js';
+import { newState, tryWhatIf, resolve, short, GUIDE } from '../src/result.js';
 
 const keys = Object.keys(stories);
 const STEPS = [{}, { asked: true }, { sent: true }, { asked: true, sent: true }];
@@ -16,13 +16,13 @@ const NOT_NAMES = ['12345', 'Name unknown', 'I don’t know her name', "Mark's p
 // What must hold for any result at all, whatever was typed.
 function honest(r, where) {
   const all = text(r), what = `${where}: ${all}`;
-  const said = r.people.filter((p) => p.name).reduce((t, p) => t.replaceAll(`“${p.name}”`, '“”'), all);
+  const said = r.people.filter((p) => p.name).reduce((t, p) => t.replaceAll(`“${p.label}”`, '“”'), all);
   assert.doesNotMatch(said, REASSURING, what);
   const held = r.unnamed.filter((p) => p.where).length, blank = r.unnamed.length - held, word = ['', 'One', 'Two', 'Three', 'Four', 'Five'];
-  if (blank) assert.match(said, new RegExp(`${word[blank]} (still (has|have) no name|(is|are) still blank)`), what);
+  if (blank) assert.match(said, new RegExp(`${word[blank]}${r.story.notDrawn ? ' here' : ''} (still (has|have) no name|(is|are) still blank)`), what);
   if (held) assert.match(said, new RegExp(`${word[held]} more (is|are) held elsewhere`), what);
-  for (const p of r.missed) assert.ok(all.includes(`is ${tidy(p.card.name) || tidy(p.card.former)}, a client`), what);
-  for (const p of r.people) if (p.changed) assert.ok(all.includes(`“${p.name}”`), `not quoted back: ${what}`);
+  for (const p of r.missed) assert.ok(all.includes(`is ${short(p.card.name) || short(p.card.former)}, a client`), what);
+  for (const p of r.people) if (p.changed) assert.ok(all.includes(`“${p.label}”`), `not quoted back: ${what}`);
   if (r.story.notDrawn) assert.ok(r.scope.includes(r.story.notDrawn));
   if (r.asked && !r.sent) assert.match(all, /A\slawyer decides\.$/, what);
   assert.equal(r.folder, r.sent ? 'sent' : r.matches.length ? 'sealed' : 'waiting', what);
@@ -61,7 +61,7 @@ test('the rule: 20,000 random replies and edits never reassure and are quoted ba
     if (rnd(5) === 0) state.records[1].former = '';
     const r = resolve(state, pick(STEPS));
     honest(r, `run ${n}`);
-    quoted += r.asked && text(r).includes(`“${tidy(state.replies[i])}”`);
+    quoted += r.asked && text(r).includes(`“${r.people[i].label}”`);
   }
   assert.ok(quoted > 5000, `only ${quoted} runs quoted the text`);
 });
@@ -77,14 +77,19 @@ test('a known client the reply does not reach is missed, whatever else was edite
       sayings.push(text(r));
     }
     assert.equal(sayings[0], sayings[1]);
-    // Someone else entirely, who is also a client: both are said.
-    const swap = newState(key);
-    swap.replies[at] = swap.records.at(-1).name = 'Alex Park';
-    const r = resolve(swap, { asked: true });
-    assert.deepEqual([r.folder, r.matches.length, r.missed.length, r.files.length], ['sealed', 1, 1, 2]);
-    assert.match(text(r), new RegExp(`^Possible match: “Alex Park” is on your client’s card\\. .*is ${client}, a client`));
-    assert.match(resolve(swap, { sent: true }).big[0], /^Minute forty: “Alex Park” comes up/);
-    assert.ok(!text(r).includes(stories[key].hit.because));
+  }
+});
+test('a different name on a client’s card is that client, and no built-in name is mentioned', () => {
+  const builtIn = [...clients.flatMap((c) => [c.name, c.former]), ...keys.flatMap((k) => blanksOf(k).map((i) => stories[k].people[i].supplied))].filter(Boolean);
+  for (const key of keys) for (const typed of ['Alex Park', 'I don’t know', 'Alexandria Catherine Montgomery-Fitzgerald of Upper Kensington']) for (const step of STEPS.slice(1)) {
+    const { at, because } = stories[key].hit, state = newState(key), role = stories[key].people[at].role;
+    state.replies[at] = state.records.at(-1).name = typed;
+    const r = resolve(state, step), all = text(r), where = `${key} ${JSON.stringify(step)}: ${all}`;
+    for (const name of builtIn) assert.ok(!all.includes(name), where);
+    assert.ok(!all.includes(because), where);
+    assert.deepEqual([r.folder, r.matches.length, r.missed.length, r.files.length], [step.sent ? 'sent' : 'sealed', 1, 0, 1], where);
+    assert.equal(r.big[0], step.sent ? `Minute forty: “${short(typed)}” comes up.` : `Possible match: “${short(typed)}” is on your client’s card.`);
+    assert.ok(all.includes(`It is the name given for ${/^[A-Z]/.test(role) ? '' : 'the '}${role}, and it is on a client’s card.`), where);
   }
 });
 test('typing it by hand gives the same answer as the button', () => {
@@ -135,6 +140,11 @@ test('no client file is about the same dispute or shares a surname already check
     for (const key of keys) for (const p of stories[key].people.filter((x) => x.name)) assert.ok(![last(c.name), last(c.former)].includes(last(p.name)));
   }
 });
+test('real estate never says who is unnamed as a total, and says the lawyer is not identified', () => {
+  assert.equal(stories.grace.lead, 'The memo doesn’t name either agent or either brokerage.');
+  assert.equal(resolve(newState('grace')).big[1], 'Four here still have no name.');
+  assert.match(resolve(newState('grace')).scope, /the seller’s lawyer, who isn’t identified yet/);
+});
 test('samples: 4 blank, 4 either way, 7 held, and the four blanks are playable', () => {
   const of = (kind) => samples.filter((s) => s.kind === kind);
   assert.deepEqual([of('blank').length, of('unsure').length, of('held').length, samples.length], [4, 4, 7, 15]);
@@ -159,7 +169,11 @@ test('long names are compared in full', () => {
   state.records.at(-1).name = `${long} South`;
   const r = resolve(state, { asked: true });
   assert.deepEqual([r.people[2].state, r.people[4].state], ['nofile', 'match']);
-  assert.ok(text(r).includes(`“${long} North”`) && text(r).includes(`“${long} South”`));
+  // Shortened where printed, and still told apart.
+  assert.ok(text(r).includes('“Fountain Square…Ltd. North”') && text(r).includes('“Fountain Square…Ltd. South”'), text(r));
+  const mid = (x) => `Fountain Square Property ${x} Management Ltd. North`;
+  state.replies[2] = mid('East'); state.replies[4] = state.records.at(-1).name = mid('West');
+  assert.ok(text(resolve(state, { asked: true })).includes(`“${mid('East')}”`));
 });
 test('a symbol that normalizes to letters is still blank, on either side', () => {
   const card = (name) => [{ name, former: '' }];

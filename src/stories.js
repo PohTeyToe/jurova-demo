@@ -62,9 +62,9 @@ export const stories = {
   },
   grace: {
     tab: 'Real estate', folder: 'Grace’s story', link: memo('real-estate-law'),
-    lead: 'Four parties have no name: both agents and both brokerages.',
+    lead: 'The memo doesn’t name either agent or either brokerage.',
     ask: 'Ask Grace the names',
-    notDrawn: 'the seller, the lender and the seller’s lawyer',
+    notDrawn: 'the seller, the lender and the seller’s lawyer, who isn’t identified yet',
     people: [
       { name: 'Grace Okafor', role: 'new client', look: 'grace' },
       { name: '', role: 'Grace’s agent', look: 'agent', supplied: 'Amy Osei' },

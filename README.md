@@ -8,7 +8,7 @@ Independent work by Abdallah Safi. It isn't connected to Jurova's product and ma
 
 ## Real
 
-- All four playable stories come from Jurova's public sample memos, which are fictional. Family: Mark's parents. Personal injury: the other driver, the adjuster and both insurers. Bankruptcy: Tomasz's wife. Real estate: both agents and both brokerages.
+- All four playable stories come from Jurova's public sample memos, which are fictional. Family: Mark's parents. Personal injury: the other driver, the adjuster and both insurers. Bankruptcy: Tomasz's wife. Real estate: both agents and both brokerages (the seller's lawyer isn't identified either, and isn't drawn).
 - The line about minute forty is from Jurova's intake guide.
 - The count is one person's reading of the 15 sample memos against each page's own conflict-check list: four leave someone blank, four could go either way, seven don't. Personal injury counts as blank because neither insurer is named. The driver's name (police report) and the adjuster's (voicemail) are held, so they don't count. The rule and every call are in `src/samples.js`.
 - `npm run facts` fetches the live pages, checks every quote and prints the count.
@@ -20,10 +20,10 @@ Independent work by Abdallah Safi. It isn't connected to Jurova's product and ma
 
 ## Limits
 
-- Exact names and listed former names only. The full text is compared; only what is drawn gets shortened. Capitals, extra spaces and invisible characters are ignored. Nicknames, initials and near spellings don't match.
+- Exact names and listed former names only. The full text is compared; only what is printed gets shortened. Capitals, extra spaces and invisible characters are ignored. Nicknames, initials and near spellings don't match.
 - The page doesn't judge whether typed text is a name. Only a cleared field, or one with no letters or digits, counts as blank. Anything else is searched and quoted back.
-- A person is shown as missed when the story knows they are a client and the reply doesn't reach their card.
-- "[your name] is Mark’s mother and a client" fills the name plate and the client card together.
+- A person is shown as missed when the story knows they are a client and the reply reaches no card. A reply on another client's card is described as the name given, and matched to that client.
+- "[your name] is Mark’s mother and a client" fills the name plate and the client card together, whatever is typed.
 - Both desks print one result, from `src/result.js`. It never says a lawyer may read the story.
 - The desk shows the people listed in `src/stories.js`. For bankruptcy and real estate the page says who in the memo isn't drawn.
 - Not legal advice. A match only means a lawyer should look.

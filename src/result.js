@@ -29,13 +29,16 @@ export function resolve(state, { asked = false, sent = false } = {}) {
     const hit = findRecord(p.name || state.replies[i], records);
     const name = tidy(p.name || (asked || (sent && hit) ? state.replies[i] : ''));
     if (isBlank(name)) return { ...p, name: '', state: 'unnamed', where: !asked && where };
-    // The story knows who this person is. If they have a card and the reply doesn't reach it, they are missed.
-    const card = !p.name && ((i === story.hit.at && records.find((r) => r.name === story.hit.client)) || findRecord(p.supplied, records)?.record);
+    // Who this person is gets decided here, once. A reply on a client's card is that client. Only a reply
+    // that reaches no card falls back to who the story says it is, and if they have a card, they are missed.
+    const card = hit?.record ?? (!p.name && ((i === story.hit.at && records.find((r) => r.name === story.hit.client)) || findRecord(p.supplied, records)?.record));
     return { ...p, name, state: hit ? 'match' : card ? 'missed' : 'nofile', ...hit, card,
-      missed: !!card && card !== hit?.record,
-      scripted: i === story.hit.at && !!hit && card === hit.record && !card.own,
+      missed: !hit && !!card,
+      scripted: i === story.hit.at && !!hit && !card.own && card.name === story.hit.client,
       changed: !p.name && name !== p.supplied };
   });
+  // Sentences use the short form, unless that would make two different names look the same.
+  for (const p of people) p.label = people.some((o) => short(o.name) === short(p.name) && clean(o.name) !== clean(p.name)) ? p.name : short(p.name);
   const matches = people.filter((p) => p.state === 'match'), missed = people.filter((p) => p.missed);
   const files = [...matches, ...missed.map((p) => ({ record: p.card, via: 'name', state: 'missed' }))];
   // Shown first: a match before a miss, the visitor's own client before the story's.
@@ -47,37 +50,52 @@ export function resolve(state, { asked = false, sent = false } = {}) {
   return { ...result, ...words(result) };
 }
 
+// Long names are shortened only where they are printed. The check compares the full text.
+// Capitals and wide scripts count double, so what is left always takes about the same room.
+export const short = (text) => {
+  const letters = [...tidy(text)], width = (c) => (/[\p{Ll}\p{Nd}\p{P}\s]/u.test(c) ? 1 : 2);
+  const fit = (list, room) => list.filter((c) => (room -= width(c)) >= 0);
+  if (letters.length <= 20 || fit(letters, 28).length === letters.length) return letters.join('');
+  return `${fit(letters.slice(0, 15), 17).join('').trimEnd()}…${fit(letters.slice(-10).reverse(), 12).reverse().join('').trimStart()}`;
+};
 const COUNT = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'];
 const list = (names, type = 'conjunction') => new Intl.ListFormat('en', { type }).format([...new Set(names)]);
 export const who = (role) => (/^\p{Lu}/u.test(role) ? role : `the ${role}`);
-const quote = (p) => `“${p.name}”`;
+const quote = (p) => `“${p.label}”`;
 
 // Rule: say only what the check knows. Typed text is quoted, never called a name or a person, and
 // anyone blank, matched or missed is said out loud.
 function words({ story, people, unnamed, matches, missed, asked, sent }) {
   const held = unnamed.filter((p) => p.where).length, blank = unnamed.length - held;
+  // Where the memo has more people than the desk, the count is only of the people here.
+  const here = story.notDrawn ? ' here' : '';
   const gaps = [
-    blank && (asked ? `${COUNT[blank]} ${blank === 1 ? 'is' : 'are'} still blank.` : `${COUNT[blank]} still ${blank === 1 ? 'has' : 'have'} no name.`),
+    blank && (asked ? `${COUNT[blank]}${here} ${blank === 1 ? 'is' : 'are'} still blank.` : `${COUNT[blank]}${here} still ${blank === 1 ? 'has' : 'have'} no name.`),
     held && `${COUNT[held]} more ${held === 1 ? 'is' : 'are'} held elsewhere.`,
   ];
   const found = matches.length + missed.length;
   const typed = people.filter((p) => ['nofile', 'missed'].includes(p.state) && 'supplied' in p && (!found || p.missed || p.changed));
   const noFile = typed.length && `No client file under ${list(typed.map(quote), 'disjunction')}.`;
-  const known = missed.map(({ role, card }) => `In this story, ${who(role)} is ${tidy(card.name) || tidy(card.former)}, a client.`);
-  const shown = (p) => (p.changed ? quote(p) : p.name), renamed = (p) => p.via === 'former' && tidy(p.record.name);
-  const former = [...new Set(matches.filter(renamed).map((p) => `${shown(p)} is ${tidy(p.record.name)}’s former name on file.`))];
+  const known = missed.map(({ role, card }) => `In this story, ${who(role)} is ${short(card.name) || short(card.former)}, a client.`);
+  const shown = (p) => (p.changed ? quote(p) : p.label), renamed = (p) => p.via === 'former' && tidy(p.record.name);
+  const former = [...new Set(matches.filter(renamed).map((p) => `${shown(p)} is ${short(p.record.name)}’s former name on file.`))];
   const mine = [...new Set(matches.filter((p) => p.record.own).map(quote))];
-  const plain = [...new Set(matches.filter((p) => !p.record.own && !renamed(p) && (!p.scripted || p.changed)).map(quote))];
+  // What was typed is the name given for that person, whoever the story had in mind. The headline
+  // already carries a name that matches alone, so the sentence under it says "It".
+  const names = new Set([...matches].sort((a, b) => !!b.record.own - !!a.record.own).map(shown));
+  const onCard = (p) => {
+    const it = names.size === 1 && (sent || p.record.own) ? 'It' : quote(p);
+    return 'supplied' in p ? `${it} is the name given for ${who(p.role)}, and it is on a client’s card.` : `${it} is on a client’s card.`;
+  };
+  const given = [...new Set(matches.filter((p) => p.record.own || (!renamed(p) && (!p.scripted || p.changed))).map(onCard))];
   const say = (big, small, guide) => ({ big: big.filter(Boolean), small: small.filter(Boolean).join(' '), guide });
   const decides = 'A\u00a0lawyer decides.';
   if (matches.length && sent) {
-    const names = new Set([...matches].sort((a, b) => !!b.record.own - !!a.record.own).map(shown));
-    return say([`Minute forty: ${list(names)} ${names.size === 1 ? 'comes' : 'come'} up.`], ['The lawyer has already read the story.', ...former, noFile, ...known, ...gaps], GUIDE);
+    return say([`Minute forty: ${list(names)} ${names.size === 1 ? 'comes' : 'come'} up.`], [...given, 'The lawyer has already read the story.', ...former, noFile, ...known, ...gaps], GUIDE);
   }
   if (matches.length) return say([mine.length ? `Possible match: ${list(mine)} ${mine.length === 1 ? 'is' : 'are'} on your client’s card.` : 'Possible match.', 'Sealed before the lawyer reads it.'], [
     matches.some((p) => p.scripted) && story.hit.because,
-    ...former,
-    plain.length && `${list(plain)} ${plain.length === 1 ? 'is on a client’s card' : 'are on clients’ cards'}.`,
+    ...given, ...former,
     noFile, ...known, ...gaps, decides]);
   if (sent) return say(['The lawyer has read it.', ...gaps], [noFile, ...known, 'Nobody can say yet whether there’s a conflict.']);
   return say([noFile || `${COUNT[people.length - unnamed.length]} name${people.length - unnamed.length === 1 ? '' : 's'}, no match.`, ...gaps, ...known],

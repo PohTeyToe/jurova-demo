@@ -1,5 +1,5 @@
 <!doctype html><meta charset="utf-8"><title>Click and layout checks</title>
-<p>Drives the real page. ?part=table clicks every story, what-if and choice. ?part=sweep measures widths 360 to 1440. ?part=long types very long names. ?part=files brings up two client files. ?part=short checks three short windows. No part runs all five, in about ten seconds.</p>
+<p>Drives the real page. ?part=table clicks every story, what-if and choice. ?part=sweep measures widths 360 to 1440. ?part=long types very long names. ?part=files brings up two client files. ?part=short checks four window sizes. No part runs all five, in about ten seconds.</p>
 <pre id="out">running</pre>
 <script type="module">
 import { stories } from '../src/stories.js';
@@ -24,7 +24,7 @@ function agree(where) {
   const words = said('#answer'), flags = $('#scene text').map((t) => t.textContent);
   const shown = (...t) => flags.filter((f) => t.includes(f)).length, spoken = (re) => ({ One: 1, Two: 2, Three: 3, Four: 4, Five: 5 }[words.match(re)?.[1]] ?? 0);
   if (REASSURING.test(words.replace(/“.*”/g, ''))) bad.add(`${where}: reassures: ${words}`);
-  if (shown('no name') !== spoken(/(\w+) (?:still ha(?:s|ve) no name|(?:is|are) still blank)/)) bad.add(`${where}: blanks shown and said differ: ${words}`);
+  if (shown('no name') !== spoken(/(\w+)(?: here)? (?:still ha(?:s|ve) no name|(?:is|are) still blank)/)) bad.add(`${where}: blanks shown and said differ: ${words}`);
   if (shown('on report', 'voicemail') !== spoken(/(\w+) more (?:is|are) held elsewhere/)) bad.add(`${where}: held shown and said differ: ${words}`);
   if (!!shown('Still a client') !== /In this story,/.test(words)) bad.add(`${where}: file and words differ on the miss: ${words}`);
 }
@@ -69,7 +69,13 @@ async function table() {
     $('#whatifs input')[0].focus(); type('#whatifs input', 0, 'Alex Park');
     if (fields() !== 'Alex Park|Alex Park') bad.add(`${key}: own name filled ${fields()}`);
     await press('Play it'); agree(`${key} own name`); n++;
-    if (!said('#answer').startsWith('Possible match: “Alex Park” is on your client’s card.') || !said('#answer').includes(client)) bad.add(`${key} own name: ${said('#answer')}`);
+    const own = (where) => {
+      if (!/“Alex Park”.*is the name given for .*on a client’s card/.test(said('#answer')) || said('#answer').includes(client)) bad.add(`${key} own name ${where}: ${said('#answer')}`);
+      if ($('#scene .file').length !== 1) bad.add(`${key} own name ${where}: not one file`);
+    };
+    own('asked');
+    if (said('#answer') !== said('#verdict')) bad.add(`${key} own name: the desks differ`);
+    await press('Start over'); await click(action(1)); own('sent');
     $('#whatifs input')[0].focus(); type('#whatifs input', 0, '');
     if (fields() !== before) bad.add(`${key}: emptying the own name left ${fields()}`);
   }
@@ -94,7 +100,7 @@ function fits(where) {
     if (p !== q && b.left < f.right && f.left < b.right && b.top < f.bottom && f.top < b.bottom) bad.add(`${width} ${where}: a clear button covers another plate`);
   }
   if (box($('#verdict')[0]).width < (width < 360 ? 160 : 200)) bad.add(`${width} ${where}: verdict is ${Math.round(box($('#verdict')[0]).width)} wide`);
-  for (const e of $('#scene text,.tag button,#answer .line,#answer small,#verdict .line,#quote,.kicker,h1,#whatifs label,.tag label,.none,.card,button')) {
+  for (const e of $('#scene text,.tag button,#answer .line,#answer small,#verdict .line,#quote,.kicker,h1,#whatifs label,#whatifs p,.tag label,.none,.card,button')) {
     const r = box(e), panel = e.ownerSVGElement && e.parentNode.querySelector('rect') && box(e.parentNode.querySelector('rect'));
     if (r.width && (r.left < -1 || r.right > width + 1)) bad.add(`${width} ${where}: "${e.textContent.slice(0, 30)}" is cut off`);
     if (r.width && panel && (r.left < panel.left - 1 || r.right > panel.right + 1)) bad.add(`${width} ${where}: "${e.textContent}" leaves its panel`);
@@ -131,7 +137,8 @@ async function files() {
 }
 // Short windows: headline, scene, result and both buttons show together, and no text is under 12px.
 async function short() {
-  const sizes = [[1366, 650], [1536, 730], [390, 664]];
+  const sizes = [[1440, 900], [1366, 650], [1536, 730], [390, 664]];
+  const LONG = ['Alexandria Catherine Montgomery-Fitzgerald of Upper Kensington', 'ALEXANDRIA CATHERINE MONTGOMERY-FITZGERALD', 'W'.repeat(90)];
   for (const [w, h] of sizes) {
     frame.width = width = w; frame.height = h; await wait(60); await until(ready, `resize ${w}x${h}`);
     for (const key of KEYS) for (const what of ['start', 'asked', 'sent']) {
@@ -150,9 +157,23 @@ async function short() {
       }
       for (const e of $('#benchFolder text')) if (e.textContent && parseFloat(e.getAttribute('font-size')) * e.getScreenCTM().d < 11.95) bad.add(`${where}: practice folder text is small`);
     }
+    // A long name of the visitor's own keeps the replay buttons on screen too.
+    for (const key of KEYS) for (const name of LONG) {
+      await click($(`[data-story=${key}]`)[0]);
+      const desk = box($('.desk')[0]).height;
+      type('#whatifs input', 0, name);
+      const grew = Math.round(box($('.desk')[0]).height - desk);
+      if (grew > 72) bad.add(`${w}x${h} ${key}: a long name grows the practice desk by ${grew}`);
+      for (const what of ['asked', 'sent']) {
+        if (what === 'asked') await press('Play it'); else { await press('Start over'); await click(action(1)); }
+        frame.contentWindow.scrollTo(0, 0);
+        const low = Math.round(box($('#actions')[0]).bottom);
+        if (low > h) bad.add(`${w}x${h} ${key} ${what} "${name.slice(0, 12)}": buttons end at ${low}`);
+      }
+    }
   }
   frame.height = 900;
-  notes.push('short windows: 3');
+  notes.push('short windows: 4');
 }
 async function sweep() {
   let narrowest = 9999;
