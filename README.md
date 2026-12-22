@@ -1,25 +1,27 @@
 # No name, no drawer
 
-A law firm's front desk, made for Jurova. The people in a new client's story stand as a paper chain. Anyone named gets looked up in the filing cabinet. A person with no name has no drawer to open, so the check gives a third answer: "two people still have no name".
+A made-up law firm's front desk, made for Jurova and built on its public sample memos. The people in a new client's story stand as a paper chain. Anyone named gets looked up in the filing cabinet. A person with no name has no drawer to open, so the check gives a third answer: "two still have no name".
 
 Independent work by Abdallah Safi. It isn't connected to Jurova's product and makes no claim about how the live product treats a missing name.
 
 ## Real
 
-- Both situations come from Jurova's public sample memos, which are fictional. In the family-law one, Mark's parents hold a loan against the home and aren't named. In the personal injury one, the other driver's name is on a police report.
+- All four playable stories come from Jurova's public sample memos, which are fictional. Family: Mark's parents. Personal injury: the other driver, the adjuster and both insurers. Bankruptcy: Tomasz's wife. Real estate: both agents and both brokerages.
 - "What is unknown is marked unknown." is from Jurova's intake guide.
-- The count of five in 15 is one person's reading of the sample memos against each page's own conflict-check list. Three more could go either way. The rule and every verdict are in `src/samples.js`.
-- `npm run facts` fetches the live pages and checks every quote.
+- The count is one person's reading of the 15 sample memos against each page's own conflict-check list: four leave someone blank, four could go either way, seven don't. The rule and every call are in `src/samples.js`.
+- `npm run facts` fetches the live pages, checks every quote and prints the count.
 - The check runs in the browser (`src/check.js`). Nothing typed leaves the page.
 
 ## Made up
 
-- The replies that supply names (Peter Whitfield, June Harlow, Carla Dunn), the police report, and every firm record.
+- The firm, the replies that supply names, and every client record. Each client is there for a matter unrelated to the story.
 
 ## Limits
 
-Exact names and listed former names only. Capitals and extra spaces are ignored. Nicknames, initials and near spellings don't match. This isn't legal advice: a match only means a lawyer should look.
+- Exact names and listed former names only. Capitals and extra spaces are ignored. Nicknames, initials and near spellings don't match.
+- The desk shows the people listed in `src/stories.js`. For bankruptcy and real estate the page says who in the memo isn't drawn.
+- Not legal advice. A match only means a lawyer should look.
 
 ## Run
 
-`npm start`, then open http://localhost:5100. `npm test` runs the tests. There is nothing to install.
+`npm start`, then open http://localhost:5100. `npm test` runs the logic tests. http://localhost:5100/test/layout.html opens the page at six widths with very long names. There is nothing to install.

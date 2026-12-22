@@ -1,7 +1,8 @@
 import { runCheck, clean } from './check.js';
 import { stories, firmRecords } from './stories.js';
 import { samples } from './samples.js';
-import { Scene } from './scene.js';
+import { deskVerdict, sentVerdict, benchVerdict, theHit } from './verdict.js';
+import { Scene, SMALL } from './scene.js';
 import { el, paintFigure, paintFolder } from './figures.js';
 
 const $ = (id) => document.getElementById(id);
@@ -20,22 +21,7 @@ const isBlank = (i) => stories[key].people[i].supplied !== undefined;
 const blanks = () => stories[key].people.map((_, i) => i).filter(isBlank);
 const people = (answered) => stories[key].people.map((p, i) => ({ ...p, name: isBlank(i) ? (answered ? supplied[key][i] : '') : p.name }));
 const check = (answered) => runCheck(people(answered), records.filter((r) => !r.out));
-const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'];
-const missing = (c) => {
-  const n = c.results.filter((r) => r.state === 'unnamed').length;
-  return `${n === 1 ? 'One person' : `${WORDS[n]} people`} still ${n === 1 ? 'has' : 'have'} no name.`;
-};
-const theHit = (c) => c.results.find((r) => r.state === 'match');
-// Why the match matters. Only the page's own two pairs have a story; anything typed gets the plain fact.
-function why({ person, record, via }) {
-  const [who, clash] = stories[key].clash;
-  const original = firmRecords.some((r) => r.name === record.name && r.former === record.former);
-  if (original && clean(person.name) === clean(who)) return clash;
-  const name = person.name.trim();
-  return via === 'former' ? `${name} is on file under a newer name.` : `${name} is a current client.`;
-}
-
-function say(big, small) {
+function say(big, small = '') {
   // Lines break between sentences first.
   $('answer').replaceChildren(make('span', {}, ...big.split(/(?<=[.…]) /).flatMap((s, i) => [i ? ' ' : '', make('span', { className: 'line', textContent: s })])));
   if (small) $('answer').append(make('small', { textContent: small }));
@@ -43,6 +29,8 @@ function say(big, small) {
 function offer(...choices) {
   $('actions').replaceChildren(...choices.map(([text, act]) => make('button', { textContent: text, onclick: act })));
   delete $('actions').dataset.wait;
+  keepFocus ||= document.activeElement === $('pause');
+  $('pause').dataset.idle = '';
   if (keepFocus) $('actions').firstChild.focus({ preventScroll: true });
   keepFocus = false;
 }
@@ -55,23 +43,28 @@ function play(steps) {
   scene.run++;
   scene.instant = still.matches;
   setPaused(false);
+  $('pause').dataset.idle = '';
+  if (!still.matches) delete $('pause').dataset.idle;
   keepFocus ||= $('actions').contains(document.activeElement) || document.activeElement === $('replay');
   $('actions').dataset.wait = '';
   steps().catch((e) => { if (e.name !== 'AbortError') throw e; });
 }
 const toBench = () => { $('bench').scrollIntoView({ behavior: glide() }); $('benchTitle').focus({ preventScroll: true }); };
 
-function arrive() {
+function arrive(walk) {
   asked = false;
   const story = stories[key], result = check(false);
+  $('title').textContent = story.title;
   $('lead').textContent = story.lead;
+  $('scope').textContent = `Replies and client records are made up.${story.notDrawn ? ` Not drawn: ${story.notDrawn}.` : ''}`;
   $('source').href = story.link;
   $('sceneTitle').textContent = `A law firm’s front desk. ${story.folder} is a folder. Its people stand as a paper chain beside a filing cabinet. Anyone with no name is a blank outline.`;
   document.querySelectorAll('[data-story]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.story === key));
   drawBench();
   play(async () => {
     scene.build(story, people(false));
-    say('Checking every name…');
+    say('Checking the names…');
+    if (walk === true) await scene.walkIn();
     await scene.unfold();
     await scene.checkAll(result.results);
     await conclude(result);
@@ -79,21 +72,12 @@ function arrive() {
 }
 
 async function conclude(c) {
-  if (c.answer === 'match') {
-    const hit = theHit(c);
-    await scene.showFile(hit);
-    await scene.sealFolder();
-    say('Possible match. Sealed before the lawyer reads it.', `${why(hit)} A lawyer decides.`);
-    return offer(['Try your own names', toBench], ['Start over', arrive]);
-  }
-  if (c.answer === 'unnamed') {
-    const n = c.results.filter((r) => r.state === 'clear').length;
-    say(`${WORDS[n]} names, no match. ${missing(c)}`, 'Your guide says “What is unknown is marked unknown.” The check can say it too.');
-    return offer(asked ? ['Fill in the name', toBench] : [stories[key].ask, supply], ['Send it to the lawyer', letThrough]);
-  }
-  await scene.sendFolder();
-  say('Everyone has a name. Nobody matched.', 'Every person in the story was looked up.');
-  offer(['Try your own names', toBench], ['Start over', arrive]);
+  const hit = theHit(c), { big, small } = deskVerdict(c, stories[key]);
+  if (hit) { await scene.showFile(hit); await scene.sealFolder(); }
+  else if (c.answer === 'clear') await scene.sendFolder();
+  say(big, small);
+  if (c.answer === 'unnamed') return offer(asked ? ['Fill in the name', toBench] : [stories[key].ask, supply], ['Send it to the lawyer', letThrough]);
+  offer(['Try your own names', toBench], ['Start over', () => arrive()]);
 }
 
 function supply() {
@@ -112,16 +96,14 @@ function supply() {
 }
 
 function letThrough() {
-  const later = theHit(check(true));
+  const later = check(true), hit = theHit(later);
   play(async () => {
     say('The folder goes to the lawyer…');
     await scene.sendFolder();
-    if (later) {
-      await scene.wait(400);
-      await scene.showFile(later);
-      say(`The lawyer read it before ${later.person.name.trim()} came up.`, why(later));
-    } else say('Nothing was hiding this time.', 'The check couldn’t have told you that.');
-    offer(['Go back and ask', supply], ['Try your own names', toBench]);
+    if (hit) { await scene.wait(400); await scene.showFile(hit); }
+    const { big, small } = sentVerdict(later, stories[key]);
+    say(big, small);
+    offer(asked ? ['Fill in the name', toBench] : ['Go back and ask', supply], ['Start over', () => arrive()]);
   });
 }
 
@@ -129,6 +111,7 @@ function letThrough() {
 let bench;
 function drawBench() {
   const story = stories[key];
+  $('tags').style.setProperty('--n', blanks().length);
   bench = { tags: [], cards: new Map() };
   $('tags').replaceChildren(...blanks().map((i) => {
     const p = story.people[i];
@@ -168,7 +151,7 @@ function drawCards() {
     bench.cards.set(r, { card, pull });
     return card;
   }), $('add'));
-  $('add').hidden = records.length >= 6;
+  $('add').hidden = records.length >= 8;
   judge();
 }
 function edited() {
@@ -188,7 +171,7 @@ function judge(note) {
   folder.seal(hit ? 1 : 0);
   folder.sheet(hit ? 1 : c.answer === 'clear' ? -.4 : 0);
   folder.tag.textContent = { match: 'Sealed', unnamed: 'Waiting', clear: 'With the lawyer' }[c.answer];
-  const text = note ? `Nobody matched. ${note}` : hit ? `Possible match. ${why(hit)}` : c.answer === 'unnamed' ? `No match yet. ${missing(c)}` : 'Everyone has a name. Nobody matched.';
+  const text = benchVerdict(c, stories[key], note);
   if ($('verdict').textContent !== text) $('verdict').textContent = text;
 }
 
@@ -206,18 +189,30 @@ document.querySelectorAll('[data-story]').forEach((b) => { b.onclick = () => { k
 // ---- The 15 samples.
 function openSample(sample, button) {
   document.querySelectorAll('#samples button').forEach((b) => b.setAttribute('aria-pressed', b === button));
+  const playable = Object.keys(stories).find((k) => stories[k].link === sample.url);
   $('quote').replaceChildren(
     make('q', { textContent: sample.quote }),
-    make('span', { textContent: { blank: 'Someone on your list has no name here.', unsure: 'Could be read either way.', held: 'Everyone on your list is named, or marked as named.' }[sample.kind] }),
-    make('a', { href: sample.url, target: '_blank', rel: 'noreferrer', textContent: 'Open the memo' }));
+    make('span', { textContent: { blank: 'Someone on that page’s list has no name here.', unsure: 'This one could be read either way.', held: 'Everyone on that page’s list is named, or marked as named.' }[sample.kind] }),
+    make('div', {}, ...(playable ? [make('button', { className: 'go', textContent: 'Take it to the front desk', onclick: () => {
+      key = playable;
+      scrollTo({ top: 0, behavior: glide() });
+      keepFocus = true;
+      arrive(true);
+    } })] : []), make('a', { href: sample.url, target: '_blank', rel: 'noreferrer', textContent: 'Open the memo' })));
 }
 $('samples').replaceChildren(...samples.map((s, n) => {
   const svg = el('svg', { viewBox: '0 0 110 104', 'aria-hidden': 'true' });
   el('path', { d: 'M5 104V34h36l8 9h56v61z', fill: '#d3a24a' }, svg);
   const g = el('g', { class: 'peek' }, svg);
-  const figure = paintFigure(el('g', { transform: 'translate(55 134) scale(.66)' }, g), s.kind === 'held' ? ['luis', 'driver', 'mark', 'dana'][n % 4] : 'mark', false, false);
-  if (s.kind === 'held') figure.fill(1);
-  if (s.kind === 'unsure') figure.g.setAttribute('opacity', .55);
+  if (s.kind === 'unsure') {
+    // A question on a page, never a blank person.
+    el('path', { d: 'M28 20h54v70H28z', fill: '#fff', stroke: '#c9c4b6' }, g);
+    el('text', { x: 55, y: 50, 'text-anchor': 'middle', 'font-size': 30, 'font-weight': 700, fill: '#1e3a5f' }, g, '?');
+  } else {
+    const look = s.kind === 'blank' ? 'mark' : ['luis', 'driver', 'mark', 'dana'][n % 4];
+    const figure = paintFigure(el('g', { transform: 'translate(55 134) scale(.66)' }, g), look, false, false);
+    if (s.kind === 'held') figure.fill(1);
+  }
   el('path', { d: 'M5 104V58h100v46z', fill: '#efc36c' }, svg);
   const button = make('button', { className: s.kind }, svg, make('span', { textContent: s.area }));
   button.onclick = () => openSample(s, button);
@@ -226,5 +221,9 @@ $('samples').replaceChildren(...samples.map((s, n) => {
 
 resetInputs();
 openSample(samples[0], $('samples').firstChild);
-matchMedia('(max-width:760px)').addEventListener('change', () => (asked ? supply() : arrive()));
-document.fonts.ready.then(arrive);
+matchMedia(SMALL).addEventListener('change', () => (asked ? supply() : arrive()));
+// Names are fitted by measuring them, so wait for the lettering, but never more than two seconds.
+Promise.race([
+  Promise.allSettled([document.fonts.load('20px Hand'), document.fonts.load('600 20px Archivo')]),
+  new Promise((done) => setTimeout(done, 2000)),
+]).then(() => arrive());

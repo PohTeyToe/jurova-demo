@@ -1,14 +1,15 @@
 // My reading of the "Who is involved" line in each of Jurova's 15 public sample memos, against that
 // page's own "What the conflict check must capture" list. Read Dec 22, 2026.
 // blank: someone on the list has no name in the memo, and the memo doesn't say the name is held.
-//        Personal injury counts because the name is on a police report the memo doesn't have.
-// unsure: could be read either way.  held: everyone on the list is named, or marked as named.
+//        Personal injury: Luis's own insurer has no name, and the list says "Every insurer involved".
+// unsure: could be read either way. Immigration: the memo never says she is sponsoring her husband.
+//  held: everyone on the list is named, or marked as named.
 export const samples = [
   ['family-law', 'Family', 'blank', 'Mark\'s parents, who hold a loan against the home.'],
-  ['personal-injury', 'Personal injury', 'blank', 'The pickup driver (name on the police report; Luis has the report number).'],
-  ['immigration-law', 'Immigration', 'blank', 'Her husband, abroad.'],
+  ['personal-injury', 'Personal injury', 'blank', 'The pickup\'s insurer, adjuster named on the voicemail. Luis\'s own insurer, not yet contacted.'],
   ['bankruptcy-and-insolvency', 'Bankruptcy', 'blank', 'His wife, as co-owner of the home.'],
   ['real-estate-law', 'Real estate', 'blank', 'The seller\'s agent and brokerage.'],
+  ['immigration-law', 'Immigration', 'unsure', 'Her husband, abroad.'],
   ['disability-and-workers-compensation', 'Disability', 'unsure', 'The employer, a distribution company, named, and her supervisor.'],
   ['landlord-and-tenant', 'Landlord and tenant', 'unsure', 'The landlord, a numbered company on the lease.'],
   ['civil-litigation', 'Civil litigation', 'unsure', 'Northwind\'s site foreman and two installers as witnesses.'],

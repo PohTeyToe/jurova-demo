@@ -17,15 +17,37 @@ const LOOKS = {
   mother: { paper: '#8c5aa0', skin: '#e0b28c', hair: '#d8d3c8', long: true, dress: true },
   luis: { paper: '#3f7d4e', skin: '#d29a6c', hair: '#2b1d18' },
   driver: { paper: '#8c5aa0', skin: '#c98e63', hair: '#3a2418', long: true, dress: true },
-  company: { paper: '#5b86c4' },
+  tomasz: { paper: '#b8663a', skin: '#efc09a', hair: '#8a6a3c' },
+  wife: { paper: '#8c5aa0', skin: '#f0c8a4', hair: '#7a4a24', long: true, dress: true },
+  grace: { paper: '#d9583b', skin: '#8f5a3c', hair: '#1f1a1a', long: true, dress: true },
+  agent: { paper: '#e0a63a', skin: '#a86f4a', hair: '#2b1d18', long: true, dress: true },
+  seller: { paper: '#2f7f79', skin: '#f0c8a4', hair: '#b98a45' },
+  adjuster: { paper: '#6d7f4a', skin: '#d9a57c', hair: '#23303f' },
+  employer: { paper: '#5b86c4', company: true },
+  insurer: { paper: '#c98a2b', company: true },
+  rival: { paper: '#7d6bb0', company: true },
 };
 export const cellWidth = (look) => (LOOKS[look].child ? 96 : 124);
+
+// Shrinks text to its panel by real measurement, then shortens it. Needs the node in the page.
+export function fitText(node, text, width, max, min) {
+  node.textContent = text;
+  node.setAttribute('font-size', max);
+  const wide = node.getComputedTextLength();
+  if (wide <= width) return;
+  node.setAttribute('font-size', Math.max(min, max * width / wide));
+  const letters = [...text];
+  while (letters.length > 1 && node.getComputedTextLength() > width) {
+    letters.pop();
+    node.textContent = `${letters.join('').trimEnd()}…`;
+  }
+}
 
 let serial = 0;
 // Blank dashed paper underneath, coloured paper on top behind a clip that rises when a name arrives.
 export function paintFigure(parent, look, left, right) {
-  const { paper, skin, hair, long, dress, child } = LOOKS[look];
-  const company = look === 'company', h = child ? .78 : 1, headY = company ? -186 : -138 * h - 26;
+  const { paper, skin, hair, long, dress, child, company } = LOOKS[look];
+  const h = child ? .78 : 1, headY = company ? -186 : -138 * h - 26;
   const half = cellWidth(look) / 2, top = company ? 118 : 132 * h, hip = child ? 38 : dress ? 50 : 38;
   // Hands meet halfway to the next person. End hands hang down.
   const reach = (side, joined) => joined
@@ -57,7 +79,7 @@ export function paintFolder(parent, title) {
   const g = el('g', {}, parent);
   el('path', { d: 'M0 0V-222h96l18 22h136V0z', fill: '#d3a24a' }, g);
   const sheet = el('g', {}, g);
-  el('rect', { x: 16, y: -246, width: 216, height: 220, fill: '#fffdf7', stroke: '#e4d6bb' }, sheet);
+  el('rect', { x: 16, y: -246, width: 216, height: 220, fill: '#fff', stroke: '#c9c4b6' }, sheet);
   for (let k = 0; k < 3; k++) el('path', { d: `M34 ${-226 + k * 16}h${[170, 180, 120][k]}`, stroke: '#8996a8', 'stroke-width': 5 }, sheet);
   el('path', { d: 'M0 0V-168H250V0z', fill: '#efc36c' }, g);
   const name = el('text', { x: 125, y: -100, 'text-anchor': 'middle', 'font-size': 34, class: 'hand', fill: '#16263d' }, g, title);

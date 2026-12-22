@@ -17,5 +17,5 @@ const live = [...(await get('https://jurova.ai/sitemap.xml')).matchAll(/\/for\/(
 checks.push([live.join() === samples.map((s) => s.slug).sort().join(), `sitemap lists the same ${samples.length} sample pages`]);
 for (const [ok, what] of checks) console.log(ok ? 'ok  ' : 'FAIL', what);
 const count = (k) => samples.filter((s) => s.kind === k).length;
-console.log(`blank ${count('blank')}, unsure ${count('unsure')}, held ${count('held')}, total ${samples.length}`);
+console.log(`blank ${count("blank")}, either way ${count('unsure')}, held ${count('held')}, total ${samples.length}`);
 process.exit(checks.every(([ok]) => ok) ? 0 : 1);

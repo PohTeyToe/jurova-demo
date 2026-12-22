@@ -1,0 +1,51 @@
+<!doctype html><meta charset="utf-8"><title>Layout and click checks</title>
+<p>Opens the real page at six widths (or ?w=390,600), types unbroken 40-letter names and checks that nothing spills. Needs reduced motion to run quickly.</p>
+<pre id="out">running</pre>
+<script type="module">
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const long = 'W'.repeat(40), bad = [];
+async function until(ok, what) { for (let i = 0; i < 400; i++) { if (ok()) return; await wait(50); } throw Error(`timed out: ${what}`); }
+async function at(width) {
+  const frame = document.body.appendChild(Object.assign(document.createElement('iframe'), { width, height: 900, src: '../index.html' }));
+  const ready = () => frame.contentDocument?.querySelector('#actions button') && !('wait' in frame.contentDocument.getElementById('actions').dataset);
+  await until(ready, `load ${width}`);
+  const doc = frame.contentDocument, $ = (q) => [...doc.querySelectorAll(q)];
+  const press = async (text) => { $('button').find((b) => b.textContent.includes(text)).click(); await wait(30); await until(ready, text); };
+  const type = (q, i, v) => { const e = $(q)[i]; e.value = v; e.dispatchEvent(new Event('input')); };
+  const fits = (where) => {
+    if (doc.documentElement.scrollWidth > width) bad.push(`${width} ${where}: page is ${doc.documentElement.scrollWidth} wide`);
+    for (const t of $('#scene text')) {
+      const a = t.getBoundingClientRect(), panel = t.parentNode.querySelector('rect')?.getBoundingClientRect();
+      if (!a.width) continue;
+      if (a.left < 0 || a.right > width) bad.push(`${width} ${where}: "${t.textContent}" leaves the screen`);
+      if (panel && (a.left < panel.left - 1 || a.right > panel.right + 1)) bad.push(`${width} ${where}: "${t.textContent}" leaves its panel`);
+    }
+    for (const e of $('#answer .line,#answer small,#verdict,#quote,.tag,.card,button')) {
+      const r = e.getBoundingClientRect();
+      if (r.width && (r.left < 0 || r.right > width + 1)) bad.push(`${width} ${where}: ${e.id || e.className || e.textContent} is cut off`);
+    }
+  };
+  for (const key of ['dana', 'luis', 'tomasz', 'grace']) {
+    $(`[data-story=${key}]`)[0].click(); await wait(30); await until(ready, key);
+    fits(`${key} start`);
+    await press('Send it'); fits(`${key} sent`);
+    await press('Go back'); fits(`${key} sealed`);
+    $('#whatifs button')[1].click(); await press('Play it');
+    await press('Send it');
+    if (!/still ha(s|ve) no name/.test(doc.getElementById('answer').innerText)) bad.push(`${width} ${key}: sent while unnamed, but the page doesn't say so`);
+    $('#reset')[0].click();
+    $('#tags input').forEach((_, i) => type('#tags input', i, long));
+    type('#cards input', 0, long); fits(`${key} long bench`);
+    await press('Play it'); fits(`${key} long match`);
+    type('#cards input', 0, ''); type('#cards input', 1, long);
+    await press('Play it'); fits(`${key} long former`);
+    $('#reset')[0].click();
+  }
+  frame.remove();
+}
+const asked = new URLSearchParams(location.search).get('w');
+const widths = asked ? asked.split(',').map(Number) : [390, 600, 761, 1001, 1200, 1440];
+const begun = performance.now();
+try { for (const width of widths) await at(width); } catch (e) { bad.push(e.message); }
+document.getElementById('out').textContent = bad.length ? `FAIL ${bad.length}\n${[...new Set(bad)].join('\n')}` : `PASS at ${widths.join(', ')} in ${Math.round((performance.now() - begun) / 1000)} s`;
+</script>

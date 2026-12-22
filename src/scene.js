@@ -1,9 +1,10 @@
 // The front desk. Visitor text only ever goes in through textContent.
 import { clean, drawerFor } from './check.js';
-import { el, paintFigure, paintFolder, cellWidth } from './figures.js';
+import { el, fitText, paintFigure, paintFolder, cellWidth } from './figures.js';
 
 const WIDE = { w: 1440, h: 400, desk: 372, folder: [52, 372, .98], dolls: [622, 380, 620, 1.16], cab: [952, 26, 1, 2], file: [950, 30, 1.12], door: 1336 };
 const TALL = { w: 390, h: 306, desk: 280, folder: [12, 160, .55], dolls: [195, 292, 382, .57], cab: [176, 22, .51, 3], file: [172, 26, .84], door: null };
+export const SMALL = '(max-width:1000px)';
 const RANGE = ['A–D', 'E–H', 'I–M', 'N–R', 'S–V', 'W–Z'];
 const FLAG = { clear: ['no match', '#2d6a4f'], match: ['match', '#b3261e'], unnamed: ['no name', '#16263d'] };
 
@@ -30,13 +31,13 @@ export class Scene {
   wait(ms) { return this.tween(ms, () => {}); }
 
   build(story, people) {
-    const L = this.L = matchMedia('(max-width:760px)').matches ? TALL : WIDE;
+    const L = this.L = matchMedia(SMALL).matches ? TALL : WIDE;
     const { svg } = this;
     svg.setAttribute('viewBox', `0 0 ${L.w} ${L.h}`);
     [...svg.children].slice(1).forEach((n) => n.remove());
     if (L.door) this.drawDoor(L);
     this.drawCabinet(L);
-    el('rect', { x: -10, y: L.desk, width: L.w + 20, height: 60, fill: '#c0683c' }, svg);
+    el('rect', { x: -1500, y: L.desk, width: L.w + 3000, height: 60, fill: '#b9793f' }, svg);
     const [fx, fy, fs] = L.folder;
     this.folder = paintFolder(svg, story.folder);
     this.folder.g.setAttribute('transform', `translate(${fx} ${fy}) scale(${fs})`);
@@ -102,8 +103,7 @@ export class Scene {
     const words = clean(name) ? name.trim().split(/\s+/) : null;
     const text = words ? [words.slice(0, -1).join(' ') || words[0], words.length > 1 ? words.at(-1) : ''] : doll.person.role.split(/ (?=\S+$)/);
     doll.lines.forEach((line, k) => {
-      line.textContent = text[k] ?? '';
-      line.setAttribute('font-size', Math.min(23, (doll.width - 6) / (Math.max(text[k]?.length ?? 0, 1) * .43)));
+      fitText(line, text[k] ?? '', doll.width - 8, 23, 16);
       line.setAttribute('fill', words ? '#16263d' : '#b3261e');
     });
     if (!words) { doll.fill(0); return null; }
@@ -162,7 +162,7 @@ export class Scene {
   }
   async noDrawer(group) {
     const cards = group.map((i) => this.card(i, false)), a = this.drawers[0], b = this.drawers[5];
-    const spots = cards.map((_, k) => [(a.x + b.x) / 2 + (k - (cards.length - 1) / 2) * 92 * this.dollsAt[2], (a.y + b.y) / 2]);
+    const spots = cards.map((_, k) => [(a.x + b.x) / 2 + (k - (cards.length - 1) / 2) * Math.min(92 * this.dollsAt[2], 280 * this.L.cab[2] / cards.length), (a.y + b.y) / 2]);
     await Promise.all(cards.map((c, k) => this.move(c.g, c.home, spots[k])));
     await this.tween(420, (t) => cards.forEach((c, k) => c.g.setAttribute('transform', `translate(${spots[k][0] + Math.sin(t * Math.PI * 4) * 8} ${spots[k][1]})`)));
     await Promise.all(cards.map((c, k) => this.move(c.g, spots[k], c.home)));
@@ -175,9 +175,18 @@ export class Scene {
     el('path', { d: 'M0 0h142l12 16h100v108H0z', fill: '#b3261e' }, g);
     el('rect', { x: 8, y: 24, width: 238, height: 92, fill: '#fffdf7' }, g);
     el('text', { x: 14, y: 17, 'font-size': 15, 'font-weight': 700, fill: '#fff' }, g, 'Current client');
-    const second = via === 'former' ? `was ${record.former.trim()}` : record.role.replace(/^client, /, '');
-    [record.name.trim(), second].forEach((t, k) => el('text', { x: 20, y: 60 + k * 32, 'font-size': Math.min(k ? 18 : 30, (k ? 400 : 480) / Math.max(t.length, 1)), class: k ? '' : 'hand', 'font-weight': k ? 600 : 400, fill: '#16263d' }, g, t));
+    const name = record.name.trim(), former = record.former.trim();
+    const rows = via === 'former' ? [name || former, name ? `was ${former}` : 'a former name'] : [name, record.role.replace(/^client, /, '')];
+    rows.forEach((text, k) => fitText(el('text', { x: 20, y: 60 + k * 32, class: k ? '' : 'hand', 'font-weight': k ? 600 : 400, fill: '#16263d' }, g), text, 214, k ? 18 : 30, k ? 13 : 18));
     await this.tween(380, (t) => { g.setAttribute('transform', `translate(${x} ${y + (1 - t) * 90}) scale(${s})`); g.setAttribute('opacity', t); });
+  }
+
+  // A folder picked further down the page arrives on the desk.
+  walkIn() {
+    const [x, y, s] = this.L.folder;
+    this.dollLayer.setAttribute('visibility', 'hidden');
+    return this.tween(500, (t) => this.folder.g.setAttribute('transform', `translate(${x - (1 - t) * 320} ${y - Math.abs(Math.sin(t * Math.PI * 3)) * 14}) scale(${s})`))
+      .then(() => this.dollLayer.removeAttribute('visibility'));
   }
 
   async sealFolder() {

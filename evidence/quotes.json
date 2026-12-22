@@ -1,14 +1,16 @@
 {
   "read": "2026-12-22",
   "quotes": [
-    { "url": "https://jurova.ai/", "text": "Every name is checked before anyone at your firm reads the story." },
-    { "url": "https://jurova.ai/", "text": "Screened on the names they confirmed after the story" },
     { "url": "https://jurova.ai/intake", "text": "What is unknown is marked unknown." },
     { "url": "https://jurova.ai/for/family-law", "text": "Ella and Sam Whitfield (children). Mark's parents, who hold a loan against the home." },
     { "url": "https://jurova.ai/for/family-law", "text": "to stay in the house until the school year ends" },
     { "url": "https://jurova.ai/for/family-law", "text": "Parents and in-laws, who often fund the case or hold title to the home." },
-    { "url": "https://jurova.ai/for/family-law", "text": "A possible match keeps the story closed until a lawyer decides" },
     { "url": "https://jurova.ai/for/personal-injury", "text": "a pickup truck struck his car from behind" },
-    { "url": "https://jurova.ai/for/personal-injury", "text": "The other driver, and the registered owner of the vehicle if different." }
+    { "url": "https://jurova.ai/for/personal-injury", "text": "The pickup driver (name on the police report; Luis has the report number). The pickup's insurer, adjuster named on the voicemail. Luis's own insurer, not yet contacted. Luis's employer, Harbourline Distribution." },
+    { "url": "https://jurova.ai/for/personal-injury", "text": "Every insurer involved, on both sides, and the adjusters by name." },
+    { "url": "https://jurova.ai/for/bankruptcy-and-insolvency", "text": "He signed personal guarantees on the commercial lease" },
+    { "url": "https://jurova.ai/for/bankruptcy-and-insolvency", "text": "A spouse or co-owner of any asset." },
+    { "url": "https://jurova.ai/for/real-estate-law", "text": "The seller's agent and brokerage. Grace's own agent and brokerage." },
+    { "url": "https://jurova.ai/for/real-estate-law", "text": "Both agents and both brokerages." }
   ]
 }
