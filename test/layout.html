@@ -1,10 +1,10 @@
 <!doctype html><meta charset="utf-8"><title>Click and layout checks</title>
-<p>Drives the real page. ?part=table clicks every story, what-if and choice. ?part=sweep measures widths 360 to 1440. ?part=long types 40-letter names. No part runs all three. Needs reduced motion to run quickly.</p>
+<p>Drives the real page. ?part=table clicks every story, what-if and choice. ?part=sweep measures widths 360 to 1440. ?part=long types 40-letter names. No part runs all three, in about ten seconds.</p>
 <pre id="out">running</pre>
 <script type="module">
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const bad = new Set(), notes = [];
-const frame = document.body.appendChild(Object.assign(document.createElement('iframe'), { width: 1440, height: 900, src: '../index.html' }));
+const frame = document.body.appendChild(Object.assign(document.createElement('iframe'), { width: 1440, height: 900, src: '../index.html?still' }));
 async function until(ok, what) { for (let i = 0; i < 1000; i++) { if (ok()) return; await wait(10); } throw Error(`timed out: ${what}`); }
 const ready = () => frame.contentDocument?.querySelector('#actions button') && !('wait' in frame.contentDocument.getElementById('actions').dataset);
 const $ = (q) => [...frame.contentDocument.querySelectorAll(q)];
@@ -13,24 +13,26 @@ const press = (t) => click($('button').find((b) => b.textContent.includes(t)));
 const action = (n) => $('#actions button')[n];
 const type = (q, i, v) => { const e = $(q)[i]; e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); };
 const said = (q) => $(q)[0].textContent;
+const step = (t) => { document.getElementById('out').textContent = `running: ${t}`; };
 const KEYS = ['dana', 'luis', 'tomasz', 'grace'];
-const REASSURING = /nothing|everyone|no conflict|all clear|safe|can read|may read|whole story|covers|looked up/i;
+const REASSURING = /nothing|everyone|no conflict|all clear|safe|checked|can read|may read|whole story|covers|looked up/i;
 let width = 1440;
 
 // The words, the flags and the figures on the desk have to agree.
 function agree(where) {
   const words = said('#answer'), flags = $('#scene text').map((t) => t.textContent);
-  const none = flags.filter((t) => t === 'no name').length, missed = flags.filter((t) => t === 'missed').length;
-  const count = { One: 1, Two: 2, Three: 3, Four: 4, Five: 5 }[words.match(/(\w+) still ha(?:s|ve) no name/)?.[1]] ?? 0;
-  if (REASSURING.test(words)) bad.add(`${where}: reassures: ${words}`);
-  if (none !== count) bad.add(`${where}: ${none} blank figures, words say ${count}: ${words}`);
-  if (!!missed !== /but .* is a client/.test(words)) bad.add(`${where}: flags and words differ on the miss: ${words}`);
+  const shown = (...t) => flags.filter((f) => t.includes(f)).length, spoken = (re) => ({ One: 1, Two: 2, Three: 3, Four: 4, Five: 5 }[words.match(re)?.[1]] ?? 0);
+  if (REASSURING.test(words.replace(/“.*”/g, ''))) bad.add(`${where}: reassures: ${words}`);
+  if (shown('no name') !== spoken(/(\w+) (?:still ha(?:s|ve) no name|(?:is|are) still blank)/)) bad.add(`${where}: blanks shown and said differ: ${words}`);
+  if (shown('on report', 'on voicemail') !== spoken(/(\w+) more (?:is|are) held elsewhere/)) bad.add(`${where}: held shown and said differ: ${words}`);
+  if (!!shown('Still a client') !== /In this story,/.test(words)) bad.add(`${where}: file and words differ on the miss: ${words}`);
 }
 async function table() {
   let n = 0;
   for (const key of KEYS) for (const k of [null, 0, 1, 2]) for (const first of ['ask', 'send']) {
     await click($(`[data-story=${key}]`)[0]);
     if (k !== null) await click($('#whatifs button')[k]);
+    step(`table ${key}`);
     const where = `${key} what-if ${k} ${first}`, bench = said('#verdict');
     if (REASSURING.test(bench)) bad.add(`${where}: practice desk reassures: ${bench}`);
     agree(`${where} start`);
@@ -40,17 +42,27 @@ async function table() {
     if (action(1).textContent === 'Send it to the lawyer') { await click(action(1)); agree(`${where} then send`); }
     n++;
   }
-  for (const odd of ['unknown', '?', '—', '\u200b', 'n/a']) {
-    await click($('[data-story=dana]')[0]); type('#tags input', 1, odd); await press('Play it'); agree(`odd ${odd}`); n++;
-    if (!said('#answer').includes('One still has no name')) bad.add(`odd "${odd}" released the folder`);
+  for (const typed of ['?', '\u200b', 'dunno', 'I don’t know her name', 'Mark\'s parents']) {
+    await click($('[data-story=dana]')[0]); type('#tags input', 1, typed); await press('Play it'); agree(`typed ${typed}`); n++;
+    if (/\p{L}/u.test(typed) ? !said('#answer').includes(`“${typed}”`) : !said('#answer').includes('One is still blank')) bad.add(`typed "${typed}": ${said('#answer')}`);
   }
+  await click($('[data-story=dana]')[0]); await press('No name yet'); await press('Play it'); agree('No name yet'); n++;
+  if (!said('#answer').includes('One is still blank')) bad.add('"No name yet" did not blank the person');
+  // Two files at once, and a finished result survives crossing the small-screen width.
+  await click($('[data-story=dana]')[0]); type('#cards input', 0, 'Peter Whitfield'); await press('Play it');
+  const kept = said('#answer');
+  if (!kept.startsWith('Possible match') || $('#scene text').filter((t) => t.textContent === 'Current client').length !== 2) bad.add('two matches: not both files');
+  for (const w of [1000, 1440]) { frame.width = width = w; await wait(60); await until(ready, `resize ${w}`); if (said('#answer') !== kept) bad.add(`crossing to ${w} lost the step`); }
   notes.push(`table: ${n} paths`);
 }
 function fits(where) {
   const doc = frame.contentDocument.documentElement, box = (e) => e.getBoundingClientRect();
   if (doc.scrollWidth > width) bad.add(`${width} ${where}: page is ${doc.scrollWidth} wide`);
+  if (/bench|sweep/.test(where) && !where.includes('long')) for (const e of $('#tags input')) if (e.scrollWidth > e.clientWidth) bad.add(`${width} ${where}: "${e.value}" clips in its box`);
+  const pills = $('#scene rect[rx]').filter((e) => /^(no |on |match|missed)/.test(e.nextElementSibling?.textContent ?? '')).map(box);
+  pills.forEach((p, i) => { const q = pills[i + 1]; if (q && p.right > q.left + .5 && Math.abs(p.top - q.top) < p.height) bad.add(`${width} ${where}: two tags overlap`); });
   if (box($('#verdict')[0]).width < 200) bad.add(`${width} ${where}: verdict is ${Math.round(box($('#verdict')[0]).width)} wide`);
-  for (const e of $('#scene text,#answer .line,#answer small,#verdict .line,#quote,.tag,.card,button')) {
+  for (const e of $('#scene text,.tag button,#answer .line,#answer small,#verdict .line,#quote,.tag,.card,button')) {
     const r = box(e), panel = e.ownerSVGElement && e.parentNode.querySelector('rect') && box(e.parentNode.querySelector('rect'));
     if (r.width && (r.left < -1 || r.right > width + 1)) bad.add(`${width} ${where}: "${e.textContent.slice(0, 30)}" is cut off`);
     if (r.width && panel && (r.left < panel.left - 1 || r.right > panel.right + 1)) bad.add(`${width} ${where}: "${e.textContent}" leaves its panel`);
@@ -60,8 +72,9 @@ function fits(where) {
 async function sweep() {
   let narrowest = 9999;
   for (const key of KEYS) {
+    step(`sweep ${key}`);
     await click($(`[data-story=${key}]`)[0]);
-    for (width = 360; width <= 1440; width += 20) for (const w of width === 760 || width === 1000 ? [width, width + 1] : [width]) {
+    for (width = 360; width <= 1440; width += 20) for (const w of width === 760 || width === 1100 ? [width, width + 1] : [width]) {
       frame.width = width = w;
       await wait(16); await until(ready, `resize ${w}`);
       fits(`${key} sweep`);
@@ -72,8 +85,9 @@ async function sweep() {
   notes.push(`sweep: 360 to 1440, narrowest verdict ${Math.round(narrowest)}px`);
 }
 async function long() {
-  for (width of [360, 390, 761, 1001, 1440]) {
-    frame.width = width; await wait(30); await until(ready, `resize ${width}`);
+  for (width of [360, 390, 761, 1101, 1440]) {
+    step(`long names at ${width}`);
+    frame.width = width; await wait(60); await until(ready, `resize ${width}`);
     for (const key of KEYS) {
       await click($(`[data-story=${key}]`)[0]);
       $('#tags input').forEach((_, i) => type('#tags input', i, 'W'.repeat(40)));

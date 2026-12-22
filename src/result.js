@@ -1,5 +1,5 @@
 // One result. The figures, flags, folder, client cards and every sentence, at both desks, read this.
-import { clean, isName, findRecord } from './check.js';
+import { clean, tidy, isBlank, findRecord } from './check.js';
 import { stories, clients } from './stories.js';
 
 export const GUIDE = {
@@ -9,9 +9,8 @@ export const GUIDE = {
 
 export const newState = (key) => ({
   key,
-  whatIf: null,
   replies: stories[key].people.map((p) => p.supplied),
-  records: [...clients.map((c) => ({ ...c })), { name: '', former: '', about: 'your client', own: true }],
+  records: [...clients.map((c) => ({ ...c, out: false })), { name: '', former: '', about: 'your client', own: true }],
 });
 
 // Every what-if changes the same two things: the reply, or the client's card.
@@ -19,53 +18,61 @@ export function tryWhatIf(key, k) {
   const state = newState(key), { hit, whatIfs } = stories[key], { change } = whatIfs[k];
   if ('reply' in change) state.replies[hit.at] = change.reply;
   Object.assign(state.records.find((r) => r.name === hit.client), change.card);
-  state.whatIf = k;
   return state;
 }
 
 // asked: the replies are in.  sent: the visitor passed the folder on. A name nobody asked for can
 // then only surface by turning out to be a client's.
 export function resolve(state, { asked = false, sent = false } = {}) {
-  const story = stories[state.key], { at, client } = story.hit;
-  const records = state.records.filter((r) => !r.out);
-  // `scripted`: this figure has the reply written for it, and the card is the one written to match.
-  const note = asked && state.whatIf !== null ? story.whatIfs[state.whatIf].missed : null;
-  const people = story.people.map((p, i) => {
+  const story = stories[state.key], records = state.records.filter((r) => !r.out);
+  const people = story.people.map(({ where, ...p }, i) => {
     const hit = findRecord(p.name || state.replies[i], records);
-    const name = p.name || (asked || (sent && hit) ? state.replies[i] : '');
-    if (!isName(name, p.role)) return { ...p, name: '', state: 'unnamed' };
-    if (hit) return { ...p, name: name.trim(), state: 'match', scripted: !hit.record.own && hit.record.name === client && clean(name) === clean(p.supplied), ...hit };
-    if (note && i === at) return { ...p, name: name.trim(), state: 'missed', via: 'name', record: records.find((r) => r.name === client) };
-    return { ...p, name: name.trim(), state: 'checked' };
+    const name = tidy(p.name || (asked || (sent && hit) ? state.replies[i] : ''));
+    if (isBlank(name)) return { ...p, name: '', state: 'unnamed', where: !asked && where };
+    // The story knows who this person is. If they have a card and the reply doesn't reach it, they are missed.
+    const card = !p.name && ((i === story.hit.at && records.find((r) => r.name === story.hit.client)) || findRecord(p.supplied, records)?.record);
+    return { ...p, name, state: hit ? 'match' : card ? 'missed' : 'nofile', ...hit, card,
+      missed: !!card && card !== hit?.record,
+      scripted: i === story.hit.at && !!hit && card === hit.record && !card.own,
+      changed: !p.name && clean(name) !== clean(p.supplied) };
   });
-  const of = (s) => people.filter((p) => p.state === s);
-  const result = { story, people, asked, sent, note, unnamed: of('unnamed'), matches: of('match'), missed: of('missed'), checked: of('checked'), notDrawn: story.notDrawn };
-  result.file = result.matches[0] ?? result.missed[0];
-  result.folder = sent ? 'sent' : result.matches.length ? 'sealed' : 'waiting';
+  const matches = people.filter((p) => p.state === 'match'), missed = people.filter((p) => p.missed);
+  const files = [...matches, ...missed.map((p) => ({ record: p.card, via: 'name', state: 'missed' }))];
+  const result = { story, people, asked, sent, matches, missed, unnamed: people.filter((p) => p.state === 'unnamed'),
+    files: files.filter((f, i) => files.findIndex((x) => x.record === f.record) === i),
+    folder: sent ? 'sent' : matches.length ? 'sealed' : 'waiting',
+    scope: `Replies and client records are made up.${story.notDrawn ? ` Not drawn or checked: ${story.notDrawn}.` : ''}` };
   return { ...result, ...words(result) };
 }
 
 const COUNT = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'];
-const list = (names) => new Intl.ListFormat('en', { type: 'conjunction' }).format([...new Set(names)]);
+const list = (names, type = 'conjunction') => new Intl.ListFormat('en', { type }).format([...new Set(names)]);
+const quote = (p) => `“${p.name}”`;
 
-// Rule: anyone unnamed, matched, missed or not drawn is said out loud, and nothing here reassures.
-function words({ story, unnamed, matches, missed, checked, notDrawn, sent, note }) {
-  const blank = unnamed.length ? `${COUNT[unnamed.length]} still ${unnamed.length === 1 ? 'has' : 'have'} no name.` : '';
-  const plain = matches.filter((p) => !p.scripted).map((p) => p.name);
-  const why = [
-    matches.some((p) => p.scripted) && story.hit.because,
-    plain.length > 0 && (new Set(plain).size === 1 ? `${plain[0]} is on a client’s card.` : `${list(plain)} are on clients’ cards.`),
+// Rule: say only what the check knows. Typed text is quoted, never called a name or a person, and
+// anyone blank, matched or missed is said out loud.
+function words({ story, people, unnamed, matches, missed, asked, sent }) {
+  const held = unnamed.filter((p) => p.where).length, blank = unnamed.length - held;
+  const gaps = [
+    blank && (asked ? `${COUNT[blank]} ${blank === 1 ? 'is' : 'are'} still blank.` : `${COUNT[blank]} still ${blank === 1 ? 'has' : 'have'} no name.`),
+    held && `${COUNT[held]} more ${held === 1 ? 'is' : 'are'} held elsewhere.`,
   ];
-  const say = (big, ...small) => ({ big, small: small.flat().filter(Boolean).join(' ') });
+  const found = matches.length + missed.length;
+  const typed = people.filter((p) => ['nofile', 'missed'].includes(p.state) && 'supplied' in p && (!found || p.missed || p.changed));
+  const noFile = typed.length && `No client file under ${list(typed.map(quote), 'disjunction')}.`;
+  const known = missed.map(({ role, card }) => `In this story, ${/^\p{Lu}/u.test(role) ? role : `the ${role}`} is ${tidy(card.name) || tidy(card.former)}, a client.`);
+  const plain = [...new Set(matches.filter((p) => !p.scripted).map(quote))];
+  const say = (big, small, guide) => ({ big: big.filter(Boolean), small: small.filter(Boolean).join(' '), guide });
+  const decides = 'A\u00a0lawyer decides.';
   if (matches.length && sent) {
-    const names = matches.map((p) => p.name);
-    return { ...say(`Minute forty: ${list(names)} ${new Set(names).size === 1 ? 'comes' : 'come'} up.`, 'The lawyer has already read the story.', blank), guide: GUIDE };
+    const names = new Set(matches.map((p) => (p.changed ? quote(p) : p.name)));
+    return say([`Minute forty: ${list(names)} ${names.size === 1 ? 'comes' : 'come'} up.`], ['The lawyer has already read the story.', noFile, ...known, ...gaps], GUIDE);
   }
-  if (matches.length) return say('Possible match. Sealed before the lawyer reads it.', why, blank, 'A\u00a0lawyer decides.');
-  if (unnamed.length) return sent
-    ? say(`The lawyer has read it. ${blank}`, 'Nobody can say yet whether there’s a conflict.')
-    : say(`${COUNT[checked.length]} name${checked.length === 1 ? '' : 's'}, no match. ${blank}`);
-  const rest = notDrawn && `Not checked: ${notDrawn}.`;
-  if (missed.length) return say(`No exact match, but ${missed[0].record.name} is a client.`, note, rest, 'A\u00a0lawyer decides.');
-  return say('No exact match for the people on the desk.', 'A misspelling or an old name would still slip past.', rest, 'A\u00a0lawyer decides.');
+  if (matches.length) return say(['Possible match.', 'Sealed before the lawyer reads it.'], [
+    matches.some((p) => p.scripted) && story.hit.because,
+    plain.length && `${list(plain)} ${plain.length === 1 ? 'is on a client’s card' : 'are on clients’ cards'}.`,
+    noFile, ...known, ...gaps, decides]);
+  if (sent) return say(['The lawyer has read it.', ...gaps], [noFile, ...known, 'Nobody can say yet whether there’s a conflict.']);
+  return say([noFile || `${COUNT[people.length - unnamed.length]} name${people.length - unnamed.length === 1 ? '' : 's'}, no match.`, ...gaps, ...known],
+    asked ? ['A misspelling or an old name slips past an exact check.', decides] : []);
 }

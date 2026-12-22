@@ -47,8 +47,10 @@ h2:focus{outline:none}
 .desk{display:flex;flex-wrap:wrap;justify-content:center;gap:24px 40px;align-items:end;margin-top:26px;background:var(--wall);border-bottom:16px solid #b9793f;border-radius:8px 8px 0 0;padding:26px 30px 0}
 #tags{display:flex;gap:16px}
 .tag{width:min(190px,calc(580px / var(--n)));position:relative;display:block;text-align:center;font-size:15px}
+.tag label{display:block;position:relative;container-type:inline-size}
+.tag button[aria-pressed=true]{font-weight:700;color:var(--red)}
 .tag svg{display:block;width:100%}
-.tag input{position:absolute;left:0;right:0;top:56%;width:100%;text-align:center;background:var(--paper);border:2px solid var(--ink);border-radius:4px;min-height:52px;font:24px/1 Hand,cursive;padding:4px}
+.tag input{position:absolute;left:0;right:0;top:56%;width:100%;text-align:center;background:var(--paper);border:2px solid var(--ink);border-radius:4px;min-height:52px;font:24px/1 Hand,cursive;font-size:max(16px,min(24px,(100cqw - 14px)/var(--len)/.4));padding:4px}
 .tag input::placeholder{color:var(--red);opacity:1}
 .outcome{flex:1 1 340px;display:grid;grid-template-columns:max(84px,28%) minmax(0,1fr);gap:14px;align-items:end}
 #benchFolder text{font-family:Archivo,sans-serif}
@@ -65,7 +67,7 @@ h2:focus{outline:none}
 .card input{display:block;width:100%;border:0;border-bottom:1px solid #8b8172;border-radius:0;background:none;font:23px/1.2 Hand,cursive;min-height:44px;padding:2px 0}
 .card p{font-size:14px;margin:6px 0 0;min-height:1.45em}
 .card button{background:none;border:0;padding:0;text-decoration:underline;min-height:44px;font-weight:650}
-.card.hit{border-top-color:var(--red);background:#ffe9df;transform:translateY(-22px);box-shadow:0 22px 0 #ffe9df}
+.card.match{border-top-color:var(--red);background:#ffe9df;transform:translateY(-22px);box-shadow:0 22px 0 #ffe9df}
 .card.out{background:none;color:#fff;border:2px dashed #9fb2cc}
 .card.out strong,.card.out p{opacity:.55}
 .front{background:#2b5183;margin:0 -26px;padding:14px 26px;border-top:8px solid #3b669d;color:#fff;position:relative;font-size:19px;font-weight:650}
@@ -88,7 +90,7 @@ h2:focus{outline:none}
 #quote a{color:var(--navy);min-height:44px;display:inline-flex;align-items:center}
 footer{max-width:1160px;margin:auto;padding:70px 24px 50px;font-size:15px}
 
-@media(max-width:1000px){
+@media(max-width:1100px){
  .intro{grid-template-columns:1fr;gap:10px;padding:18px 40px 6px}
  #scene{max-width:560px}
  .counter{min-height:0}
@@ -108,10 +110,12 @@ footer{max-width:1160px;margin:auto;padding:70px 24px 50px;font-size:15px}
  .bench{padding:60px 16px 0}
  .whatifs button{flex:1 1 100%}
  .desk{padding:20px 12px 0}
- #tags{flex-wrap:wrap;justify-content:center}
+ #tags{flex:1 1 100%;flex-wrap:wrap;justify-content:center}
  .tag{width:min(168px,calc(50% - 8px))}
- .tag svg{width:78%;margin:auto}
- .tag input{font-size:20px;padding:2px;top:54%}
+ .tag label{display:block;position:relative;container-type:inline-size}
+.tag button[aria-pressed=true]{font-weight:700;color:var(--red)}
+.tag svg{width:78%;margin:auto}
+ .tag input{padding:2px;top:54%}
  .drawer{padding:24px 10px 0}
  #cards{grid-template-columns:1fr 1fr;gap:0 8px}
  #verdict{min-height:5.5em}

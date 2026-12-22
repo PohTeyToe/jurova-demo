@@ -1,7 +1,8 @@
 // My reading of the "Who is involved" line in each of Jurova's 15 public sample memos, against that
 // page's own "What the conflict check must capture" list. Read Dec 22, 2026.
 // blank: someone on the list has no name in the memo, and the memo doesn't say the name is held.
-//        Personal injury: Luis's own insurer has no name, and the list says "Every insurer involved".
+//        Personal injury counts because of the two insurers: neither is named, and the list says
+//        "Every insurer involved, on both sides". The driver and adjuster are held, so they don't count.
 // unsure: could be read either way. Immigration: the memo never says she is sponsoring her husband.
 //  held: everyone on the list is named, or marked as named.
 export const samples = [

@@ -1,5 +1,6 @@
 import { stories } from './stories.js';
 import { samples } from './samples.js';
+import { isBlank } from './check.js';
 import { newState, tryWhatIf, resolve } from './result.js';
 import { Scene, SMALL } from './scene.js';
 import { el, paintFigure, paintFolder } from './figures.js';
@@ -8,13 +9,14 @@ const $ = (id) => document.getElementById(id);
 const make = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 const link = (href, text) => make('a', { href, target: '_blank', rel: 'noreferrer', textContent: text });
 const scene = new Scene($('scene'));
-const still = matchMedia('(prefers-reduced-motion: reduce)');
+// ?still shows the reduced-motion version. The browser checks use it.
+const still = location.search === '?still' ? { matches: true } : matchMedia('(prefers-reduced-motion: reduce)');
 const glide = () => (still.matches ? 'auto' : 'smooth');
-let state, keepFocus = false;
+let state, at = {}, keepFocus = false;
 
 // Both desks print a result with this. Lines break between sentences first.
 function print(target, { big, small, guide }) {
-  const next = make('p', {}, make('span', {}, ...big.split(/(?<=[.…:]) /).flatMap((s, i) => [i ? ' ' : '', make('span', { className: 'line', textContent: s })])));
+  const next = make('p', {}, make('span', {}, ...big.flatMap((s, i) => [i ? ' ' : '', make('span', { className: 'line', textContent: s })])));
   if (small || guide) next.append(make('small', { textContent: small ?? '' }));
   if (guide) next.lastChild.append(' ', link(guide.url, 'Your guide'), `: “${guide.text}”`);
   if (next.innerHTML !== target.innerHTML) target.replaceChildren(...next.childNodes);
@@ -38,6 +40,7 @@ const toBench = () => { $('bench').scrollIntoView({ behavior: glide() }); $('ben
 let last = Promise.resolve();
 function show(step = {}, { quiet = false, walk = false } = {}) {
   const run = ++scene.run;
+  at = step;
   setPaused(false);
   keepFocus ||= $('actions').contains(document.activeElement) || document.activeElement === $('replay');
   $('actions').dataset.wait = '';
@@ -50,7 +53,7 @@ function show(step = {}, { quiet = false, walk = false } = {}) {
 }
 async function play(before, result, walk) {
   const { story, asked, sent, people, matches } = result;
-  const saying = (big) => scene.instant || print($('answer'), { big });
+  const saying = (big) => scene.instant || print($('answer'), { big: [big] });
   scene.build(story, before.people);
   if (!asked && !sent) {
     saying('Checking the names…');
@@ -59,14 +62,14 @@ async function play(before, result, walk) {
     await scene.checkAll(people);
   } else {
     scene.stand(before.people);
-    saying(sent ? 'The lawyer reads it, then the meeting starts…' : 'Names in. Checking again…');
+    saying(sent ? 'The lawyer reads it, then the meeting starts…' : 'Replies in. Checking again…');
     if (sent) await scene.sendFolder();
     if (sent && matches.length) await scene.runClock();
     const open = people.map((_, i) => i).filter((i) => before.people[i].state === 'unnamed');
     await Promise.all(open.map((i) => scene.setName(scene.dolls[i], people[i])));
     if (sent) scene.stand(people); else await scene.checkAll(people, open);
   }
-  if (result.file) await scene.showFile(result.file);
+  for (const [k, file] of result.files.slice(0, 2).entries()) await scene.showFile(file, k, result.files.slice(0, 2));
   if (result.folder === 'sealed') await scene.sealFolder();
   print($('answer'), result);
   const again = ['Start over', () => show()], own = ['Try your own names', toBench];
@@ -78,10 +81,10 @@ async function play(before, result, walk) {
 
 function open(key, how) {
   state = newState(key);
-  const { story, notDrawn } = resolve(state);
+  const { story, scope } = resolve(state);
   $('title').textContent = story.title;
   $('lead').textContent = story.lead;
-  $('scope').textContent = `Replies and client records are made up.${notDrawn ? ` Not drawn: ${notDrawn}.` : ''}`;
+  document.querySelectorAll('.scope').forEach((n) => { n.textContent = scope; });
   $('source').href = story.link;
   $('sceneTitle').textContent = `A law firm’s front desk. ${story.folder} is a folder. Its people stand as a paper chain beside a filing cabinet. Anyone with no name is a blank outline.`;
   document.querySelectorAll('[data-story]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.story === key));
@@ -102,7 +105,15 @@ function drawBench() {
     if (p.name) return [];
     const svg = el('svg', { viewBox: '-62 -196 124 200', 'aria-hidden': 'true' });
     bench.tags.push({ i, fill: paintFigure(svg, p.look, false, false).fill });
-    return [make('label', { className: 'tag' }, svg, input({ value: state.replies[i], placeholder: 'no name' }, (v) => { state.replies[i] = v; }), make('span', { textContent: p.role }))];
+    const field = input({ value: state.replies[i], placeholder: 'no name' }, (v) => { state.replies[i] = v; });
+    // Off puts the story's own reply back.
+    const none = make('button', { className: 'quiet', textContent: 'No name yet', onclick: () => {
+      field.value = state.replies[i] = isBlank(state.replies[i]) ? p.supplied : '';
+      changed();
+    } });
+    none.setAttribute('aria-label', `No name yet: ${p.role}`);
+    Object.assign(bench.tags.at(-1), { field, none });
+    return [make('div', { className: 'tag' }, make('label', {}, svg, field, make('span', { textContent: p.role })), none)];
   }));
   $('tags').style.setProperty('--n', bench.tags.length);
   $('benchFolder').replaceChildren();
@@ -129,15 +140,19 @@ function drawBench() {
   readBench();
 }
 function changed() {
-  state.whatIf = null;
   readBench();
   show({}, { quiet: true });
 }
 function readBench() {
   const result = resolve(state, { asked: true });
-  for (const { i, fill } of bench.tags) fill(result.people[i].state === 'unnamed' ? 0 : 1);
+  for (const { i, fill, field, none } of bench.tags) {
+    const blank = result.people[i].state === 'unnamed';
+    fill(blank ? 0 : 1);
+    none.setAttribute('aria-pressed', blank);
+    field.style.setProperty('--len', field.value.length);
+  }
   for (const { record, card, pull } of bench.cards) {
-    card.className = ['card', record.out && 'out', result.matches.some((p) => p.record === record) && 'hit', result.missed.some((p) => p.record === record) && 'missed'].filter(Boolean).join(' ');
+    card.className = `card ${record.out ? 'out' : result.files.find((f) => f.record === record)?.state ?? ''}`;
     if (!pull) continue;
     pull.textContent = record.out ? 'Put back' : 'Take out';
     pull.setAttribute('aria-label', `${pull.textContent} ${record.name}`);
@@ -146,7 +161,7 @@ function readBench() {
   bench.folder.seal(sealed);
   bench.folder.sheet(sealed);
   bench.folder.tag.textContent = sealed ? 'Sealed, unread' : 'Waiting at the desk';
-  [...$('whatifs').children].forEach((b, k) => b.setAttribute('aria-pressed', k === state.whatIf));
+  [...$('whatifs').children].forEach((b, k) => b.setAttribute('aria-pressed', JSON.stringify(state) === JSON.stringify(tryWhatIf(state.key, k))));
   print($('verdict'), result);
 }
 
@@ -188,7 +203,7 @@ $('samples').replaceChildren(...samples.map((s, n) => {
 }));
 
 openSample(samples[0], $('samples').firstChild);
-matchMedia(SMALL).addEventListener('change', () => show({}, { quiet: true }));
+matchMedia(SMALL).addEventListener('change', () => show(at, { quiet: true }));
 // Names are fitted by measuring them, so wait for the lettering, but never more than two seconds.
 Promise.race([
   Promise.allSettled([document.fonts.load('20px Hand'), document.fonts.load('600 20px Archivo')]),

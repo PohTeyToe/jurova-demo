@@ -1,7 +1,8 @@
 // The four sample memos on jurova.ai that leave someone on their own conflict-check list unnamed.
 // The memos are fictional. Everything under `supplied`, and every client record, is made up here.
-// `hit` says which figure turns out to be a client, and why that matters.
-// `notDrawn` lists anyone in the memo who isn't on the desk, so no verdict claims to cover them.
+// `supplied` is who the person really is. `hit` says which of them is a client, and why that matters.
+// `where`: the memo doesn't print the name but says where it is held.
+// `notDrawn` lists anyone in the memo who isn't on the desk, and both desks say so.
 const memo = (slug) => `https://jurova.ai/for/${slug}`;
 export const stories = {
   dana: {
@@ -19,27 +20,27 @@ export const stories = {
     ],
     hit: { at: 5, client: 'June Harlow', because: 'Dana wants to stay in the house. June’s loan is against it.' },
     whatIfs: [
-      { text: 'Dana spells it “Harlowe”', change: { reply: 'June Harlowe' }, missed: 'One letter hid the match.' },
+      { text: 'Dana spells it “Harlowe”', change: { reply: 'June Harlowe' } },
       { text: 'Dana can’t recall her name', change: { reply: '' } },
       { text: 'June was never a client', change: { card: { out: true } } },
     ],
   },
   luis: {
     tab: 'Injury', folder: 'Luis’s story', link: memo('personal-injury'),
-    title: 'Four parties have no name. One could already be your client.',
-    lead: 'The memo says where two of the names are, but prints none of the four.',
+    title: 'One name is only on a police report. It could already be your client’s.',
+    lead: 'The adjuster’s name is on a voicemail. Neither insurer is named.',
     ask: 'Get the names',
     people: [
       { name: 'Luis Ortega', role: 'new client', look: 'luis' },
       { name: 'Harbourline Distribution', role: 'his employer', look: 'employer', company: true },
       { name: '', role: 'Luis’s insurer', look: 'insurer', company: true, supplied: 'Marrowby Insurance' },
-      { name: '', role: 'other driver', look: 'driver', supplied: 'Carla Dunn' },
+      { name: '', role: 'other driver', look: 'driver', where: 'on report', supplied: 'Carla Dunn' },
       { name: '', role: 'pickup’s insurer', look: 'rival', company: true, supplied: 'Quillfeather Mutual' },
-      { name: '', role: 'adjuster', look: 'adjuster', supplied: 'Owen Tate' },
+      { name: '', role: 'adjuster', look: 'adjuster', where: 'on voicemail', supplied: 'Owen Tate' },
     ],
     hit: { at: 3, client: 'Carla Benning', because: 'Carla drove the pickup that hit Luis.' },
     whatIfs: [
-      { text: 'Carla’s card lacks her old name', change: { card: { former: '' } }, missed: 'The card doesn’t list her old name.' },
+      { text: 'Carla’s card lacks her old name', change: { card: { former: '' } } },
       { text: 'The police report is unreadable', change: { reply: '' } },
       { text: 'Carla was never a client', change: { card: { out: true } } },
     ],
@@ -53,11 +54,11 @@ export const stories = {
     people: [
       { name: 'Tomasz Nowak', role: 'new client', look: 'tomasz' },
       { name: 'Nowak’s Kitchen Ltd.', role: 'his company', look: 'insurer', company: true },
-      { name: '', role: 'his wife', look: 'wife', supplied: 'Helen Brandt' },
+      { name: '', role: 'Tomasz’s wife', look: 'wife', supplied: 'Helen Brandt' },
     ],
     hit: { at: 2, client: 'Helen Brandt', because: 'Tomasz signed personal guarantees. Helen co-owns the home.' },
     whatIfs: [
-      { text: 'Tomasz writes “Helene”', change: { reply: 'Helene Brandt' }, missed: 'One letter hid the match.' },
+      { text: 'Tomasz writes “Helene”', change: { reply: 'Helene Brandt' } },
       { text: 'Tomasz leaves it blank', change: { reply: '' } },
       { text: 'Helen was never a client', change: { card: { out: true } } },
     ],
@@ -77,7 +78,7 @@ export const stories = {
     ],
     hit: { at: 3, client: 'Victor Lindqvist', because: 'Grace is buying the house. Victor is the seller’s agent.' },
     whatIfs: [
-      { text: 'Grace writes “Viktor”', change: { reply: 'Viktor Lindqvist' }, missed: 'One letter hid the match.' },
+      { text: 'Grace writes “Viktor”', change: { reply: 'Viktor Lindqvist' } },
       { text: 'Grace leaves Victor out', change: { reply: '' } },
       { text: 'Victor was never a client', change: { card: { out: true } } },
     ],

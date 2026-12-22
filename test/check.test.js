@@ -1,53 +1,99 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { isName, findRecord, drawerFor } from '../src/check.js';
+import { tidy, clean, isBlank, findRecord, drawerFor } from '../src/check.js';
 import { stories, clients } from '../src/stories.js';
 import { samples } from '../src/samples.js';
 import { newState, tryWhatIf, resolve, GUIDE } from '../src/result.js';
 
 const keys = Object.keys(stories);
 const STEPS = [{}, { asked: true }, { sent: true }, { asked: true, sent: true }];
-const text = (r) => `${r.big} ${r.small}`;
-const REASSURING = /nothing|everyone|everybody|every person|no conflict|all clear|all good|safe|can read|may read|whole story|covers|looked up|good to go/i;
-const ODD = ['', '   ', '?', '???', '-', '—', '...', '\u200b', '\u2060 \ufeff', '\u3164', '\u2800', '123', 'unknown', 'Unknown', ' UNKNOWN. ', '(unknown)', 'un\u200bknown', 'n/a', 'N.A.', 'none', 'no name', 'not known', 'not sure', 'don’t know', "I don't know", 'TBD', 'tbc', 'unnamed', 'the driver', 'other driver', 'his wife', 'unknown person'];
+const text = (r) => `${r.big.join(' ')} ${r.small}`;
+const REASSURING = /nothing|every|all clear|all good|no conflict|safe|can read|may read|whole story|covers|looked up|checked|good to go|has a name|have names|nobody matched/i;
+const BLANK = ['', '   ', '?', '???', '-', '—', '...', '123', '\u200b', '\u2060 \ufeff', '\u3164', '\u2800', '\u202e'];
+const NOT_NAMES = ['Name unknown', 'I don’t know her name', "Mark's parents", 'mom', 'dunno', 'unknown', 'n/a', 'TBD', 'his wife', 'the driver', 'everyone has a name', 'all clear, checked'];
 
-// What must hold for any result at all.
+// What must hold for any result at all, whatever was typed.
 function honest(r, where) {
-  const said = text(r), what = `${where}: ${said}`;
+  const all = text(r), what = `${where}: ${all}`;
+  const said = r.people.filter((p) => p.name).reduce((t, p) => t.replaceAll(`“${p.name}”`, '“”'), all);
   assert.doesNotMatch(said, REASSURING, what);
-  assert.equal(r.people.length, r.unnamed.length + r.matches.length + r.missed.length + r.checked.length);
-  if (r.unnamed.length) assert.match(said, new RegExp(`${['', 'One', 'Two', 'Three', 'Four', 'Five'][r.unnamed.length]} still ha(s|ve) no name`), what);
-  for (const p of r.matches) if (!p.scripted) assert.ok(said.includes(p.name), what);
-  if (r.missed.length) assert.ok(said.includes(`${r.missed[0].record.name} is a client`), what);
-  if (r.notDrawn && !r.unnamed.length && !r.matches.length) assert.ok(said.includes(r.notDrawn), what);
-  if (!r.unnamed.length && !r.sent) assert.match(said, /A\slawyer decides\.$/, what);
+  const held = r.unnamed.filter((p) => p.where).length, blank = r.unnamed.length - held, word = ['', 'One', 'Two', 'Three', 'Four', 'Five'];
+  if (blank) assert.match(said, new RegExp(`${word[blank]} (still (has|have) no name|(is|are) still blank)`), what);
+  if (held) assert.match(said, new RegExp(`${word[held]} more (is|are) held elsewhere`), what);
+  for (const p of r.missed) assert.ok(all.includes(`is ${tidy(p.card.name) || tidy(p.card.former)}, a client`), what);
+  for (const p of r.people) if (p.changed) assert.ok(all.includes(`“${p.name}”`), `not quoted back: ${what}`);
+  if (r.story.notDrawn) assert.ok(r.scope.includes(r.story.notDrawn));
+  if (r.asked && !r.sent) assert.match(all, /A\slawyer decides\.$/, what);
   assert.equal(r.folder, r.sent ? 'sent' : r.matches.length ? 'sealed' : 'waiting', what);
 }
+const blanksOf = (key) => stories[key].people.flatMap((p, i) => (p.name ? [] : [i]));
 
 test('table: every story, what-if and step is honest', () => {
   for (const key of keys) for (const k of [null, 0, 1, 2]) for (const step of STEPS) {
-    const state = k === null ? newState(key) : tryWhatIf(key, k), r = resolve(state, step);
+    const r = resolve(k === null ? newState(key) : tryWhatIf(key, k), step);
     honest(r, `${key} what-if ${k} ${JSON.stringify(step)}`);
-    if (!step.asked) continue;
-    assert.deepEqual([r.matches.length, r.missed.length, r.unnamed.length], { null: [1, 0, 0], 0: [0, 1, 0], 1: [0, 0, 1], 2: [0, 0, 0] }[k], `${key} ${k}`);
+    if (step.asked) assert.deepEqual([r.matches.length, r.missed.length, r.unnamed.length], { null: [1, 0, 0], 0: [0, 1, 0], 1: [0, 0, 1], 2: [0, 0, 0] }[k], `${key} ${k}`);
   }
 });
-test('table: every odd reply, in every blank, counts as no name', () => {
-  for (const key of keys) stories[key].people.forEach((p, i) => {
-    if (p.name) return;
-    for (const odd of [...ODD, p.role, p.role.toUpperCase()]) for (const step of STEPS) {
-      const state = newState(key);
-      state.replies[i] = odd;
-      state.records.at(-1).name = odd;
-      const r = resolve(state, step);
-      honest(r, `${key} ${JSON.stringify(odd)}`);
-      if (!r.sent) assert.equal(r.people[i].state, 'unnamed', `${key} ${JSON.stringify(odd)}`);
-    }
-  });
+test('blank means empty or letterless, and nothing typed is judged', () => {
+  for (const key of keys) for (const i of blanksOf(key)) for (const typed of [...BLANK, ...NOT_NAMES]) for (const step of STEPS) {
+    const state = newState(key);
+    state.replies[i] = typed;
+    const r = resolve(state, step);
+    honest(r, `${key} ${JSON.stringify(typed)}`);
+    if (step.asked) assert.equal(r.people[i].state === 'unnamed', BLANK.includes(typed), `${key} ${JSON.stringify(typed)}`);
+  }
 });
-test('real names are names', () => {
-  for (const n of ['June', '李小龙', 'Ng', 'Noor Nasser', 'O’Neil', 'Unknown Mortal Ltd', 'Noname Beer Co', '1234567 Ontario Inc.', 'Norma Blank', 'Mark None Jr', 'Zoë']) assert.ok(isName(n), n);
+test('the rule: 20,000 random replies and edits never reassure and are quoted back', () => {
+  let seed = 7;
+  const rnd = (n) => (seed = (seed * 48271) % 2147483647) % n, pick = (list) => list[rnd(list.length)];
+  const bits = [...'abcdefghijklmnopqrstuvwxyzABCXYZ     .,-\'"?!’“”&()éßИ李ع한0123456789', '\u200b', '\u202e', '\t', ...NOT_NAMES, ...clients.map((c) => c.name)];
+  const scrap = () => Array.from({ length: rnd(9) }, () => pick(bits)).join('').slice(0, 40);
+  let quoted = 0;
+  for (let n = 0; n < 20000; n++) {
+    const key = pick(keys), state = newState(key), i = pick(blanksOf(key));
+    state.replies[i] = scrap();
+    if (rnd(3) === 0) state.replies[pick(blanksOf(key))] = scrap();
+    if (rnd(3) === 0) pick(state.records).out = true;
+    if (rnd(3) === 0) state.records.at(-1).name = pick([scrap(), state.replies[i]]);
+    if (rnd(5) === 0) state.records.at(-1).former = scrap();
+    if (rnd(5) === 0) state.records[1].former = '';
+    const r = resolve(state, pick(STEPS));
+    honest(r, `run ${n}`);
+    quoted += r.asked && text(r).includes(`“${tidy(state.replies[i])}”`);
+  }
+  assert.ok(quoted > 5000, `only ${quoted} runs quoted the text`);
+});
+test('a known client the reply does not reach is missed, whatever else was edited', () => {
+  for (const key of keys) {
+    const { at, client } = stories[key].hit, sayings = [];
+    for (const start of [tryWhatIf(key, 0), newState(key)]) for (const other of ['', 'Alex Park']) {
+      if (start.replies[at] === stories[key].people[at].supplied && start.records.some((r) => r.former === start.replies[at] || r.name === start.replies[at])) start.replies[at] = 'dunno';
+      start.records.at(-1).name = other;
+      const r = resolve(start, { asked: true });
+      assert.deepEqual(r.missed.map((p) => p.card.name), [client]);
+      assert.equal(r.folder, 'waiting');
+      sayings.push(text(r));
+    }
+    assert.equal(sayings[0], sayings[1]);
+    // Someone else entirely, who is also a client: both are said.
+    const swap = newState(key);
+    swap.replies[at] = swap.records.at(-1).name = 'Alex Park';
+    const r = resolve(swap, { asked: true });
+    assert.deepEqual([r.folder, r.matches.length, r.missed.length, r.files.length], ['sealed', 1, 1, 2]);
+    assert.match(text(r), new RegExp(`“Alex Park” is on a client’s card.*is ${client}, a client`));
+    assert.ok(!text(r).includes(stories[key].hit.because));
+  }
+});
+test('typing it by hand gives the same answer as the button', () => {
+  for (const key of keys) for (const k of [0, 1]) {
+    const { change } = stories[key].whatIfs[k];
+    if (!('reply' in change)) continue;
+    const state = newState(key);
+    state.replies[stories[key].hit.at] = change.reply;
+    assert.deepEqual(resolve(state, { asked: true }), resolve(tryWhatIf(key, k), { asked: true }));
+  }
 });
 test('each story starts unnamed, ends at one client, and sending surfaces only that client', () => {
   for (const key of keys) {
@@ -58,31 +104,26 @@ test('each story starts unnamed, ends at one client, and sending surfaces only t
     assert.equal(sent.guide, GUIDE);
   }
 });
-test('the scripted reason needs the right role, name and card', () => {
+test('the scripted reason needs the right role and card', () => {
   const luis = newState('luis');
   luis.replies[3] = 'Sam Lee'; luis.replies[5] = 'Carla Dunn';
   assert.doesNotMatch(text(resolve(luis, { asked: true })), /pickup/);
-  assert.match(text(resolve(luis, { asked: true })), /Carla Dunn is on a client’s card/);
+  assert.match(text(resolve(luis, { asked: true })), /“Carla Dunn” is on a client’s card\. No client file under “Sam Lee”\. In this story, the other driver is Carla Benning, a client/);
   const own = newState('luis');
-  own.records.find((r) => r.name === 'Carla Benning').out = true;
+  own.records[1].out = true;
   own.records.at(-1).former = 'Carla Dunn';
-  assert.match(text(resolve(own, { asked: true })), /Carla Dunn is on a client’s card/);
+  assert.match(text(resolve(own, { asked: true })), /“Carla Dunn” is on a client’s card/);
 });
-test('two matches name both, at every step', () => {
-  for (const key of keys) {
-    const state = newState(key), i = stories[key].people.findIndex((p, k) => !p.name && k !== stories[key].hit.at);
-    state.records.at(-1).name = i < 0 ? stories[key].people[0].name : state.replies[i];
-    for (const step of [{ asked: true }, { sent: true }]) {
-      const r = resolve(state, step);
-      assert.equal(r.matches.length, 2);
-      honest(r, key);
-      for (const p of r.matches) assert.ok(text(r).includes(p.name.split(' ')[0]), text(r));
-    }
-  }
+test('two matches name both and show both files', () => {
+  const state = newState('dana');
+  state.records.at(-1).name = 'Peter Whitfield';
+  for (const step of [{ asked: true }, { sent: true }]) assert.equal(resolve(state, step).files.length, 2);
+  assert.match(resolve(state, { sent: true }).big[0], /Peter Whitfield and June Harlow come up/);
 });
 test('exact only: capitals, spaces and invisible characters are ignored, near spellings are not', () => {
   const rec = [{ name: 'June Harlow', former: '' }];
-  for (const n of ['  june   HARLOW ', 'June\u200b Harlow']) assert.ok(findRecord(n, rec));
+  for (const n of ['  june   HARLOW ', 'June\u200b Harlow', 'June \u200b Harlow', 'June\tHarlow', 'Ju\u202ene Harlow']) assert.ok(findRecord(n, rec), JSON.stringify(n));
+  assert.ok(isBlank(' \u200b ') && clean('ＪＵＮＥ') === 'june');
   assert.equal(findRecord('June Harlowe', rec), null);
 });
 test('no client file is about the same dispute or shares a surname already checked', () => {
@@ -98,13 +139,13 @@ test('samples: 4 blank, 4 either way, 7 held, and the four blanks are playable',
   assert.deepEqual(of('blank').map((s) => s.url).sort(), keys.map((k) => stories[k].link).sort());
 });
 test('everyone the injury memo lists is on the desk, and stories that leave someone out say so', () => {
-  assert.deepEqual(stories.luis.people.map((p) => p.role), ['new client', 'his employer', 'Luis’s insurer', 'other driver', 'pickup’s insurer', 'adjuster']);
+  assert.deepEqual(stories.luis.people.map((p) => [p.role, p.where]), [['new client', undefined], ['his employer', undefined], ['Luis’s insurer', undefined], ['other driver', 'on report'], ['pickup’s insurer', undefined], ['adjuster', 'on voicemail']]);
   for (const k of ['tomasz', 'grace']) assert.ok(stories[k].notDrawn);
 });
 test('the page says the firm is made up and claims nothing about the live product', async () => {
   const [page, ...src] = await Promise.all(['index.html', 'src/main.js', 'src/result.js', 'src/stories.js'].map((f) => readFile(new URL(`../${f}`, import.meta.url), 'utf8')));
   assert.match(page, /made-up law firm, using your public sample memos[\s\S]*id="scene"/);
-  assert.doesNotMatch([page, ...src].join(''), /can say it too|your (product|check|software) (misses|can|does|should)/i);
+  assert.doesNotMatch([page, ...src].join(''), /can say it too|does that for people|your (product|check|software) (misses|can|does|should)/i);
 });
 test('drawers', () => {
   assert.deepEqual([drawerFor('Dana Whitfield'), drawerFor('Harbourline Distribution', true), drawerFor('Zoë Élan'), drawerFor('李小龙')], [5, 1, 1, 0]);
