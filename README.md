@@ -18,7 +18,7 @@ Independent work by Abdallah Safi. It isn't connected to Jurova's product and ma
 
 ## Limits
 
-- Exact names and listed former names only. Capitals, extra spaces and invisible characters are ignored. Nicknames, initials and near spellings don't match.
+- Exact names and listed former names only. The full text is compared; only what is drawn gets shortened. Capitals, extra spaces and invisible characters are ignored. Nicknames, initials and near spellings don't match.
 - The page doesn't judge whether typed text is a name. Only "No name yet", or a field with no letters, counts as blank. Anything else is searched and quoted back.
 - A person is shown as missed when the story knows they are a client and the reply doesn't reach their card.
 - Both desks print one result, from `src/result.js`. It never says a lawyer may read the story.

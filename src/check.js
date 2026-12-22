@@ -3,13 +3,13 @@
 export const tidy = (text) => (text ?? '').replace(/\p{Default_Ignorable_Code_Point}|(?!\s)\p{Cc}/gu, '').replace(/\s+/g, ' ').trim();
 export const clean = (text) => tidy((text ?? '').normalize('NFKC')).replace(/[’‘]/g, "'").toLowerCase();
 
-// Blank means empty or without a single letter. Nothing else is judged.
-export const isBlank = (text) => !/\p{L}/u.test(clean(text));
+// Blank means empty or without a single letter as typed ("™" is not "TM"). Nothing else is judged.
+export const isBlank = (text) => !/\p{L}/u.test(tidy(text));
 
 export function findRecord(name, records) {
   if (isBlank(name)) return null;
   for (const record of records) for (const via of ['name', 'former'])
-    if (clean(record[via]) === clean(name)) return { record, via };
+    if (!isBlank(record[via]) && clean(record[via]) === clean(name)) return { record, via };
   return null;
 }
 

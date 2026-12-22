@@ -2,8 +2,8 @@
 import { drawerFor, tidy } from './check.js';
 import { el, fitText, paintFigure, paintFolder, cellWidth } from './figures.js';
 
-const WIDE = { w: 1440, h: 400, desk: 372, folder: [52, 372, .98], dolls: [622, 380, 620, 1.16], cab: [952, 26, 1, 2], file: [950, 30, 1.12], door: 1336, clock: [622, 74, 64, 26], flag: 19 };
-const TALL = { w: 390, h: 306, desk: 280, folder: [12, 160, .55], dolls: [195, 292, 382, .57], cab: [176, 22, .51, 3], file: [172, 26, .84], door: null, clock: [47, 100, 25, 42], flag: 19 };
+const WIDE = { w: 1440, h: 400, desk: 372, folder: [52, 372, .98], dolls: [622, 380, 620, 1.16], cab: [952, 26, 1, 2], file: [950, 30, 1.12], door: 1336, clock: [622, 74, 64, 26], flag: 19, files: 2 };
+const TALL = { w: 390, h: 306, desk: 280, folder: [12, 160, .55], dolls: [195, 292, 382, .57], cab: [176, 22, .51, 3], file: [172, 26, .84], door: null, clock: [47, 100, 25, 42], flag: 19, files: 1 };
 export const SMALL = '(max-width:1100px)';
 const RANGE = ['A–D', 'E–H', 'I–M', 'N–R', 'S–V', 'W–Z'];
 const FLAG = { nofile: ['no match', '#5c6675'], match: ['match', '#b3261e'], missed: ['missed', '#8a4b00'], unnamed: ['no name', '#16263d'] };
@@ -93,7 +93,7 @@ export class Scene {
     const label = el('g', { transform: 'translate(0 -56)' }, g);
     el('rect', { x: -width / 2, y: -24, width, height: 50, rx: 3, fill: '#fffdf7', stroke: '#16263d', 'stroke-width': 1.5 }, label);
     const lines = [-3, 19].map((y) => el('text', { y, 'text-anchor': 'middle', class: 'hand' }, label));
-    const flag = el('g', { transform: `translate(0 ${headY - 42})` }, g);
+    const flag = el('g', { class: 'flag', transform: `translate(0 ${headY - 42})` }, g);
     const doll = { g, x, person, fill, lines, flag, width };
     this.setName(doll, person, true);
     return doll;
@@ -197,10 +197,10 @@ export class Scene {
     });
   }
 
-  // A second file sits lower, so both names show.
-  async showFile({ record, via, state }, k, { length }) {
-    const [x, top, s] = this.L.file, y = top - 22 * (length - 1) + 70 * s * k;
-    const g = el('g', {}, this.top);
+  // Two whole files fit one above the other on a wide screen. A phone has room for one.
+  async showFile({ record, via, state }, k) {
+    const [x, top, s] = this.L.file, y = top + 128 * s * k;
+    const g = el('g', { class: 'file' }, this.top);
     el('path', { d: 'M0 0h142l12 16h100v108H0z', fill: FLAG[state][1] }, g);
     el('rect', { x: 8, y: 24, width: 238, height: 92, fill: '#fffdf7' }, g);
     el('text', { x: 14, y: 17, 'font-size': 15, 'font-weight': 700, fill: '#fff' }, g, state === 'missed' ? 'Still a client' : 'Current client');

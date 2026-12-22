@@ -1,7 +1,8 @@
 <!doctype html><meta charset="utf-8"><title>Click and layout checks</title>
-<p>Drives the real page. ?part=table clicks every story, what-if and choice. ?part=sweep measures widths 360 to 1440. ?part=long types 40-letter names. No part runs all three, in about ten seconds.</p>
+<p>Drives the real page. ?part=table clicks every story, what-if and choice. ?part=sweep measures widths 360 to 1440. ?part=long types very long names. ?part=files brings up two client files. No part runs all four, in about ten seconds.</p>
 <pre id="out">running</pre>
 <script type="module">
+import { stories } from '../src/stories.js';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const bad = new Set(), notes = [];
 const frame = document.body.appendChild(Object.assign(document.createElement('iframe'), { width: 1440, height: 900, src: '../index.html?still' }));
@@ -55,8 +56,9 @@ async function table() {
   for (const w of [1000, 1440]) { frame.width = width = w; await wait(60); await until(ready, `resize ${w}`); if (said('#answer') !== kept) bad.add(`crossing to ${w} lost the step`); }
   notes.push(`table: ${n} paths`);
 }
+const box = (e) => e.getBoundingClientRect();
 function fits(where) {
-  const doc = frame.contentDocument.documentElement, box = (e) => e.getBoundingClientRect();
+  const doc = frame.contentDocument.documentElement;
   if (doc.scrollWidth > width) bad.add(`${width} ${where}: page is ${doc.scrollWidth} wide`);
   if (/bench|sweep/.test(where) && !where.includes('long')) for (const e of $('#tags input')) if (e.scrollWidth > e.clientWidth) bad.add(`${width} ${where}: "${e.value}" clips in its box`);
   const pills = $('#scene rect[rx]').filter((e) => /^(no |on |match|missed)/.test(e.nextElementSibling?.textContent ?? '')).map(box);
@@ -68,6 +70,34 @@ function fits(where) {
     if (r.width && panel && (r.left < panel.left - 1 || r.right > panel.right + 1)) bad.add(`${width} ${where}: "${e.textContent}" leaves its panel`);
     if (!e.ownerSVGElement && e.scrollWidth > e.clientWidth + 1 && e.clientWidth) bad.add(`${width} ${where}: "${e.textContent.slice(0, 30)}" spills`);
   }
+}
+// Every way two client files can come up: nothing may cover a tag or another file.
+async function files() {
+  let n = 0;
+  if ($('.bench input').some((e) => e.maxLength > 0)) bad.add('an input cuts what is typed');
+  for (width of [390, 1440]) {
+    frame.width = width; await wait(60); await until(ready, `resize ${width}`);
+    // Emptying a field and typing again, the way the browser does it.
+    for (const e of $('.bench input')) {
+      e.focus(); e.select(); frame.contentDocument.execCommand('delete'); await wait(0);
+      const size = parseFloat(frame.contentWindow.getComputedStyle(e).fontSize);
+      frame.contentDocument.execCommand('insertText', false, 'Typed Again');
+      if (size < 16 || e.value !== 'Typed Again') bad.add(`${width}: an emptied field is ${size}px and holds "${e.value}"`);
+    }
+    for (const key of KEYS) for (const i of stories[key].people.flatMap((p, k) => (p.name ? [] : [k])).keys()) for (const send of [false, true]) {
+      await click($(`[data-story=${key}]`)[0]);
+      const name = $('#tags input')[i].value;
+      type('#cards input', 0, name);
+      if (send) await click(action(1)); else await press('Play it');
+      const cards = $('#scene .file').map((e) => box(e)), tags = $('#scene .flag').map((e) => box(e)), where = `${width} ${key} "${name}" ${send ? 'sent' : 'asked'}`;
+      const hits = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+      if (!cards.length) bad.add(`${where}: no file shown`);
+      if (cards.some((c, k) => tags.some((t) => hits(c, t)) || cards.some((d, m) => m > k && hits(c, d)))) bad.add(`${where}: a file covers a tag or another file`);
+      if (width === 390 && cards.length > 1) bad.add(`${where}: two files on a phone`);
+      fits(`${key} files`); n++;
+    }
+  }
+  notes.push(`two files: ${n} cases`);
 }
 async function sweep() {
   let narrowest = 9999;
@@ -90,11 +120,11 @@ async function long() {
     frame.width = width; await wait(60); await until(ready, `resize ${width}`);
     for (const key of KEYS) {
       await click($(`[data-story=${key}]`)[0]);
-      $('#tags input').forEach((_, i) => type('#tags input', i, 'W'.repeat(40)));
-      type('#cards input', 0, 'W'.repeat(40)); fits(`${key} long bench`);
+      $('#tags input').forEach((_, i) => type('#tags input', i, 'W'.repeat(90)));
+      type('#cards input', 0, 'W'.repeat(90)); fits(`${key} long bench`);
       await press('Play it'); fits(`${key} long match`);
       await press('Start over'); await click(action(1)); fits(`${key} long sent`);
-      type('#cards input', 0, ''); type('#cards input', 1, 'W'.repeat(40)); await press('Play it'); fits(`${key} long former`);
+      type('#cards input', 0, ''); type('#cards input', 1, 'W'.repeat(90)); await press('Play it'); fits(`${key} long former`);
       await press('Reset'); await click(action(1)); fits(`${key} sent`);
     }
   }
@@ -104,7 +134,7 @@ const begun = performance.now(), part = new URLSearchParams(location.search).get
 try {
   await until(ready, 'load');
   frame.contentWindow.addEventListener('error', (e) => bad.add(`script error: ${e.message}`));
-  for (const [name, run] of Object.entries({ table, sweep, long })) if (!part || part === name) { frame.width = width = 1440; await wait(30); await run(); }
+  for (const [name, run] of Object.entries({ table, files, sweep, long })) if (!part || part === name) { frame.width = width = 1440; await wait(30); await run(); }
 } catch (e) { bad.add(e.message); }
 document.getElementById('out').textContent = `${bad.size ? `FAIL ${bad.size}\n${[...bad].join('\n')}` : 'PASS'}\n${notes.join('; ')} (${Math.round((performance.now() - begun) / 1000)} s)`;
 </script>

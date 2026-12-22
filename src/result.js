@@ -34,12 +34,14 @@ export function resolve(state, { asked = false, sent = false } = {}) {
     return { ...p, name, state: hit ? 'match' : card ? 'missed' : 'nofile', ...hit, card,
       missed: !!card && card !== hit?.record,
       scripted: i === story.hit.at && !!hit && card === hit.record && !card.own,
-      changed: !p.name && clean(name) !== clean(p.supplied) };
+      changed: !p.name && name !== p.supplied };
   });
   const matches = people.filter((p) => p.state === 'match'), missed = people.filter((p) => p.missed);
   const files = [...matches, ...missed.map((p) => ({ record: p.card, via: 'name', state: 'missed' }))];
+  // Shown first: a match before a miss, the story's own client before the visitor's.
+  const rank = (f) => (f.state === 'missed' ? 2 : 0) + (f.record.own ? 1 : 0);
   const result = { story, people, asked, sent, matches, missed, unnamed: people.filter((p) => p.state === 'unnamed'),
-    files: files.filter((f, i) => files.findIndex((x) => x.record === f.record) === i),
+    files: files.filter((f, i) => files.findIndex((x) => x.record === f.record) === i).sort((a, b) => rank(a) - rank(b)),
     folder: sent ? 'sent' : matches.length ? 'sealed' : 'waiting',
     scope: `Replies and client records are made up.${story.notDrawn ? ` Not drawn or checked: ${story.notDrawn}.` : ''}` };
   return { ...result, ...words(result) };
@@ -61,15 +63,18 @@ function words({ story, people, unnamed, matches, missed, asked, sent }) {
   const typed = people.filter((p) => ['nofile', 'missed'].includes(p.state) && 'supplied' in p && (!found || p.missed || p.changed));
   const noFile = typed.length && `No client file under ${list(typed.map(quote), 'disjunction')}.`;
   const known = missed.map(({ role, card }) => `In this story, ${/^\p{Lu}/u.test(role) ? role : `the ${role}`} is ${tidy(card.name) || tidy(card.former)}, a client.`);
-  const plain = [...new Set(matches.filter((p) => !p.scripted).map(quote))];
+  const shown = (p) => (p.changed ? quote(p) : p.name), renamed = (p) => p.via === 'former' && tidy(p.record.name);
+  const former = [...new Set(matches.filter(renamed).map((p) => `${shown(p)} is ${tidy(p.record.name)}’s former name on file.`))];
+  const plain = [...new Set(matches.filter((p) => !renamed(p) && (!p.scripted || p.changed)).map(quote))];
   const say = (big, small, guide) => ({ big: big.filter(Boolean), small: small.filter(Boolean).join(' '), guide });
   const decides = 'A\u00a0lawyer decides.';
   if (matches.length && sent) {
-    const names = new Set(matches.map((p) => (p.changed ? quote(p) : p.name)));
-    return say([`Minute forty: ${list(names)} ${names.size === 1 ? 'comes' : 'come'} up.`], ['The lawyer has already read the story.', noFile, ...known, ...gaps], GUIDE);
+    const names = new Set(matches.map(shown));
+    return say([`Minute forty: ${list(names)} ${names.size === 1 ? 'comes' : 'come'} up.`], ['The lawyer has already read the story.', ...former, noFile, ...known, ...gaps], GUIDE);
   }
   if (matches.length) return say(['Possible match.', 'Sealed before the lawyer reads it.'], [
     matches.some((p) => p.scripted) && story.hit.because,
+    ...former,
     plain.length && `${list(plain)} ${plain.length === 1 ? 'is on a client’s card' : 'are on clients’ cards'}.`,
     noFile, ...known, ...gaps, decides]);
   if (sent) return say(['The lawyer has read it.', ...gaps], [noFile, ...known, 'Nobody can say yet whether there’s a conflict.']);

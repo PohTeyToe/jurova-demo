@@ -10,7 +10,7 @@ const keys = Object.keys(stories);
 const STEPS = [{}, { asked: true }, { sent: true }, { asked: true, sent: true }];
 const text = (r) => `${r.big.join(' ')} ${r.small}`;
 const REASSURING = /nothing|every|all clear|all good|no conflict|safe|can read|may read|whole story|covers|looked up|checked|good to go|has a name|have names|nobody matched/i;
-const BLANK = ['', '   ', '?', '???', '-', '—', '...', '123', '\u200b', '\u2060 \ufeff', '\u3164', '\u2800', '\u202e'];
+const BLANK = ['', '   ', '?', '???', '-', '—', '...', '123', '\u200b', '\u2060 \ufeff', '\u3164', '\u2800', '\u202e', '™', '℠'];
 const NOT_NAMES = ['Name unknown', 'I don’t know her name', "Mark's parents", 'mom', 'dunno', 'unknown', 'n/a', 'TBD', 'his wife', 'the driver', 'everyone has a name', 'all clear, checked'];
 
 // What must hold for any result at all, whatever was typed.
@@ -108,7 +108,7 @@ test('the scripted reason needs the right role and card', () => {
   const luis = newState('luis');
   luis.replies[3] = 'Sam Lee'; luis.replies[5] = 'Carla Dunn';
   assert.doesNotMatch(text(resolve(luis, { asked: true })), /pickup/);
-  assert.match(text(resolve(luis, { asked: true })), /“Carla Dunn” is on a client’s card\. No client file under “Sam Lee”\. In this story, the other driver is Carla Benning, a client/);
+  assert.match(text(resolve(luis, { asked: true })), /“Carla Dunn” is Carla Benning’s former name on file\. No client file under “Sam Lee”\. In this story, the other driver is Carla Benning, a client/);
   const own = newState('luis');
   own.records[1].out = true;
   own.records.at(-1).former = 'Carla Dunn';
@@ -146,6 +146,44 @@ test('the page says the firm is made up and claims nothing about the live produc
   const [page, ...src] = await Promise.all(['index.html', 'src/main.js', 'src/result.js', 'src/stories.js'].map((f) => readFile(new URL(`../${f}`, import.meta.url), 'utf8')));
   assert.match(page, /made-up law firm, using your public sample memos[\s\S]*id="scene"/);
   assert.doesNotMatch([page, ...src].join(''), /can say it too|does that for people|your (product|check|software) (misses|can|does|should)/i);
+});
+test('long names are compared in full', () => {
+  const state = newState('luis'), long = 'Fountain Square Property Management Ltd.';
+  state.replies[2] = `${long} North`; state.replies[4] = `${long} South`;
+  state.records.at(-1).name = `${long} South`;
+  const r = resolve(state, { asked: true });
+  assert.deepEqual([r.people[2].state, r.people[4].state], ['nofile', 'match']);
+  assert.ok(text(r).includes(`“${long} North”`) && text(r).includes(`“${long} South”`));
+});
+test('a symbol that normalizes to letters is still blank, on either side', () => {
+  const card = (name) => [{ name, former: '' }];
+  assert.equal(findRecord('™', card('TM')), null);
+  assert.equal(findRecord('TM', card('™')), null);
+  assert.ok(findRecord('tm', card('TM')));
+});
+test('retyping a reply in capitals still gets it quoted when someone else matches', () => {
+  for (const key of keys) for (const i of blanksOf(key)) {
+    const state = newState(key), shout = state.replies[i] = stories[key].people[i].supplied.toUpperCase();
+    const r = resolve(state, { asked: true });
+    assert.equal(r.folder, 'sealed');
+    assert.ok(text(r).includes(i === stories[key].hit.at ? `“${shout}” is ` : `No client file under “${shout}”.`), text(r));
+  }
+});
+test('two files: both people are in the words, the story’s client is shown first', () => {
+  for (const key of keys) for (const i of blanksOf(key)) {
+    const { at, client } = stories[key].hit, state = newState(key);
+    if (i === at) continue;
+    state.records.at(-1).name = state.replies[i];
+    const r = resolve(state, { asked: true });
+    assert.deepEqual(r.files.map((f) => f.record.name), [client, state.replies[i]]);
+    assert.ok(text(r).includes(`“${state.replies[i]}”`) && text(r).includes(client.split(' ')[0]), text(r));
+  }
+});
+test('the injury match explains itself, and only while the card lists the old name', () => {
+  assert.match(text(resolve(newState('luis'), { asked: true })), /Carla Dunn is Carla Benning’s former name on file\./);
+  const state = tryWhatIf('luis', 0);
+  state.replies[3] = 'Carla Benning';
+  assert.doesNotMatch(text(resolve(state, { asked: true })), /former name/);
 });
 test('drawers', () => {
   assert.deepEqual([drawerFor('Dana Whitfield'), drawerFor('Harbourline Distribution', true), drawerFor('Zoë Élan'), drawerFor('李小龙')], [5, 1, 1, 0]);

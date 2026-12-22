@@ -69,7 +69,7 @@ async function play(before, result, walk) {
     await Promise.all(open.map((i) => scene.setName(scene.dolls[i], people[i])));
     if (sent) scene.stand(people); else await scene.checkAll(people, open);
   }
-  for (const [k, file] of result.files.slice(0, 2).entries()) await scene.showFile(file, k, result.files.slice(0, 2));
+  for (const [k, file] of result.files.slice(0, scene.L.files).entries()) await scene.showFile(file, k);
   if (result.folder === 'sealed') await scene.sealFolder();
   print($('answer'), result);
   const again = ['Start over', () => show()], own = ['Try your own names', toBench];
@@ -96,7 +96,7 @@ function open(key, how) {
 let bench;
 function drawBench() {
   const { story } = resolve(state);
-  const input = (props, set) => make('input', { maxLength: 40, autocomplete: 'off', spellcheck: false, ...props, oninput: (e) => {
+  const input = (props, set) => make('input', { autocomplete: 'off', spellcheck: false, ...props, oninput: (e) => {
     set(e.target.value);
     changed();
   } });
@@ -149,7 +149,7 @@ function readBench() {
     const blank = result.people[i].state === 'unnamed';
     fill(blank ? 0 : 1);
     none.setAttribute('aria-pressed', blank);
-    field.style.setProperty('--len', field.value.length);
+    field.style.setProperty('--len', field.value.length || 1);
   }
   for (const { record, card, pull } of bench.cards) {
     card.className = `card ${record.out ? 'out' : result.files.find((f) => f.record === record)?.state ?? ''}`;
