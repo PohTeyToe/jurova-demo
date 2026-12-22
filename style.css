@@ -51,9 +51,13 @@ h2:focus{outline:none}
 #tags{display:flex;gap:16px}
 .tag{width:min(190px,calc(580px / var(--n)));position:relative;display:block;text-align:center;font-size:15px}
 .tag label{display:block;position:relative;container-type:inline-size}
-.tag button[aria-pressed=true]{font-weight:700;color:var(--red)}
+.plate{position:relative;--plate:56%}
+.clear{position:absolute;right:-9px;top:calc(var(--plate) - 15px);width:30px;height:30px;padding:0;border:2px solid var(--ink);border-radius:50%;background:var(--paper)}
+.clear:hover{background:#f3d692}
+.tag .clear svg{width:16px;margin:auto;fill:none;stroke:var(--ink);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.none{margin:2px 0 14px;font-weight:700;color:var(--red)}
 .tag svg{display:block;width:100%}
-.tag input{position:absolute;left:0;right:0;top:56%;width:100%;text-align:center;background:var(--paper);border:2px solid var(--ink);border-radius:4px;min-height:52px;font:24px/1 Hand,cursive;font-size:max(16px,min(24px,(100cqw - 14px)/var(--len)/.4));padding:4px}
+.tag input{position:absolute;left:0;right:0;top:var(--plate);width:100%;text-align:center;background:var(--paper);border:2px solid var(--ink);border-radius:4px;min-height:52px;font:24px/1 Hand,cursive;font-size:max(16px,min(24px,(100cqw - 14px)/var(--len)/.4));padding:4px}
 .tag input::placeholder{color:var(--red);opacity:1}
 .outcome{flex:1 1 340px;display:grid;grid-template-columns:max(84px,28%) minmax(0,1fr);gap:14px;align-items:end}
 #benchFolder text{font-family:Archivo,sans-serif}
@@ -127,7 +131,8 @@ footer a{color:inherit}
  .tag label{display:block;position:relative;container-type:inline-size}
 .tag button[aria-pressed=true]{font-weight:700;color:var(--red)}
 .tag svg{width:78%;margin:auto}
- .tag input{padding:2px;top:54%}
+ .plate{--plate:54%}
+ .tag input{padding:2px}
  .drawer{padding:24px 10px 0}
  #cards{grid-template-columns:1fr 1fr;gap:0 8px}
  #verdict{min-height:5.5em}

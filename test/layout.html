@@ -47,10 +47,20 @@ async function table() {
     await click($('[data-story=dana]')[0]); type('#tags input', 1, typed); await press('Play it'); agree(`typed ${typed}`); n++;
     if (/\p{L}/u.test(typed) ? !said('#answer').includes(`“${typed.replace(/'/g, '’')}”`) : !said('#answer').includes('One is still blank')) bad.add(`typed "${typed}": ${said('#answer')}`);
   }
-  await click($('[data-story=dana]')[0]); type('#tags input', 0, 'Alex Park'); await press('No name yet'); await press('No name yet');
-  if ($('#tags input')[0].value !== 'Alex Park') bad.add('"No name yet" twice lost what was typed');
-  await press('No name yet'); await press('Play it'); agree('No name yet'); n++;
-  if (!said('#answer').includes('One is still blank')) bad.add('"No name yet" did not blank the person');
+  await click($('[data-story=dana]')[0]); type('#tags input', 0, 'Alex Park');
+  for (const [w, h] of [[390, 664], [1440, 900]]) {
+    frame.width = width = w; frame.height = h; await wait(60); await until(ready, `resize ${w}`);
+    const b = $('.clear')[0], none = $('.none')[0], look = () => [b.getAttribute('aria-label'), frame.contentWindow.getComputedStyle(none).visibility, $('#tags input')[0].value].join(' | '), place = () => [b, none, $('.desk')[0]].map((e) => Object.values(box(e).toJSON()).map(Math.round).join()).join(' ');
+    const full = look(), at = place();
+    await click(b);
+    const blank = look(), moved = place() !== at;
+    await click(b);
+    if (full !== 'Clear the name: Mark’s father | hidden | Alex Park' || blank !== 'Put back the name: Mark’s father | visible | ' || look() !== full) bad.add(`${w}: clear button: ${full} / ${blank} / ${look()}`);
+    if (moved) bad.add(`${w}: clearing a name moves the page`);
+    if (box(b).width < 24 || box(b).height < 24) bad.add(`${w}: clear button is too small to tap`);
+  }
+  await click($('.clear')[0]); await press('Play it'); agree('cleared'); n++;
+  if (!said('#answer').includes('One is still blank')) bad.add('clearing did not blank the person');
   // Two files at once, and a finished result survives crossing the small-screen width.
   await click($('[data-story=dana]')[0]); type('#cards input', 0, 'Peter Whitfield'); await press('Play it');
   const kept = said('#answer');
@@ -65,8 +75,14 @@ function fits(where) {
   if (/bench|sweep/.test(where) && !where.includes('long')) for (const e of $('#tags input')) if (e.scrollWidth > e.clientWidth) bad.add(`${width} ${where}: "${e.value}" clips in its box`);
   const pills = $('#scene rect[rx]').filter((e) => /^(no |on |voicemail|match|missed)/.test(e.nextElementSibling?.textContent ?? '')).map(box);
   pills.forEach((p, i) => { const q = pills[i + 1]; if (q && p.right > q.left + .5 && Math.abs(p.top - q.top) < p.height) bad.add(`${width} ${where}: two tags overlap`); });
+  // The clear button hangs over its own plate's corner, and must stay off the next one.
+  const plates = $('.plate');
+  for (const p of plates) for (const q of plates) {
+    const b = box(p.querySelector('.clear')), f = box(q.querySelector('input'));
+    if (p !== q && b.left < f.right && f.left < b.right && b.top < f.bottom && f.top < b.bottom) bad.add(`${width} ${where}: a clear button covers another plate`);
+  }
   if (box($('#verdict')[0]).width < (width < 360 ? 160 : 200)) bad.add(`${width} ${where}: verdict is ${Math.round(box($('#verdict')[0]).width)} wide`);
-  for (const e of $('#scene text,.tag button,#answer .line,#answer small,#verdict .line,#quote,.tag,.card,button')) {
+  for (const e of $('#scene text,.tag button,#answer .line,#answer small,#verdict .line,#quote,.tag label,.none,.card,button')) {
     const r = box(e), panel = e.ownerSVGElement && e.parentNode.querySelector('rect') && box(e.parentNode.querySelector('rect'));
     if (r.width && (r.left < -1 || r.right > width + 1)) bad.add(`${width} ${where}: "${e.textContent.slice(0, 30)}" is cut off`);
     if (r.width && panel && (r.left < panel.left - 1 || r.right > panel.right + 1)) bad.add(`${width} ${where}: "${e.textContent}" leaves its panel`);

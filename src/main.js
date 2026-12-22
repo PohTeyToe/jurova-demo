@@ -106,18 +106,18 @@ function drawBench() {
     const svg = el('svg', { viewBox: '-62 -196 124 200', 'aria-hidden': 'true' });
     bench.tags.push({ i, fill: paintFigure(svg, p.look, false, false).fill });
     const field = input({ value: state.replies[i], placeholder: 'no name' }, (v) => { state.replies[i] = v; });
-    // Off puts back what was there, or the story's own reply.
+    // One button on the plate clears the name, or puts back what was there.
     let kept = p.supplied;
     field.onchange = () => { if (isBlank(field.value)) field.value = ''; };
-    const none = make('button', { className: 'quiet', textContent: 'No name yet', onclick: () => {
+    const clear = make('button', { className: 'clear', onclick: () => {
       const blank = isBlank(state.replies[i]);
       if (!blank) kept = state.replies[i];
       field.value = state.replies[i] = blank ? kept : '';
       changed();
-    } });
-    none.setAttribute('aria-label', `No name yet: ${p.role}`);
-    Object.assign(bench.tags.at(-1), { field, none });
-    return [make('div', { className: 'tag' }, make('label', {}, svg, field, make('span', { textContent: p.role })), none)];
+    } }), none = make('p', { className: 'none', textContent: 'No name yet' });
+    const icon = el('path', {}, el('svg', { viewBox: '0 0 20 20', 'aria-hidden': 'true' }, clear));
+    Object.assign(bench.tags.at(-1), { role: p.role, field, clear, icon, none });
+    return [make('div', { className: 'tag' }, make('div', { className: 'plate' }, make('label', {}, svg, field, make('span', { textContent: p.role })), clear), none)];
   }));
   $('tags').style.setProperty('--n', bench.tags.length);
   $('benchFolder').replaceChildren();
@@ -150,10 +150,12 @@ function changed() {
 }
 function readBench() {
   const result = resolve(state, { asked: true });
-  for (const { i, fill, field, none } of bench.tags) {
+  for (const { i, fill, role, field, clear, icon, none } of bench.tags) {
     const blank = result.people[i].state === 'unnamed';
     fill(blank ? 0 : 1);
-    none.setAttribute('aria-pressed', blank);
+    none.style.visibility = blank ? 'visible' : 'hidden';
+    clear.setAttribute('aria-label', `${blank ? 'Put back' : 'Clear'} the name: ${role}`);
+    icon.setAttribute('d', blank ? 'M4 8h8a4 4 0 0 1 0 8H8M8 4 4 8l4 4' : 'M5 5l10 10M15 5 5 15');
     field.style.setProperty('--len', field.value.length || 1);
   }
   for (const { record, card, pull } of bench.cards) {
