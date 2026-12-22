@@ -1,0 +1,16 @@
+{ "read": "2026-12-22T12:25Z",
+  "quotes": [
+    { "url": "https://jurova.ai/", "text": "Every name is checked before anyone at your firm reads the story." },
+    { "url": "https://jurova.ai/", "text": "Automatic check: no match in your firm's earlier intakes." },
+    { "url": "https://jurova.ai/", "text": "Their two children, aged seven and ten, live with Dana in the family home" },
+    { "url": "https://jurova.ai/for/family-law", "text": "The children, by name." },
+    { "url": "https://jurova.ai/for/family-law", "text": "Ella and Sam Whitfield (children)." },
+    { "url": "https://jurova.ai/for/family-law", "text": "The two children, Ella (10) and Sam (7)" },
+    { "url": "https://jurova.ai/for/family-law", "text": "A possible match keeps the story closed until a lawyer decides" },
+    { "url": "https://jurova.ai/for/personal-injury", "text": "The pickup driver (name on the police report; Luis has the report number)." },
+    { "url": "https://jurova.ai/for/personal-injury", "text": "The other driver, and the registered owner of the vehicle if different." }
+  ],
+  "absent": [
+    { "url": "https://jurova.ai/", "text": "Ella" },
+    { "url": "https://jurova.ai/", "text": "Sam Whitfield" }
+  ] }
