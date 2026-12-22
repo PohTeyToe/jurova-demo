@@ -1,51 +1,96 @@
-<!doctype html><meta charset="utf-8"><title>Layout and click checks</title>
-<p>Opens the real page at six widths (or ?w=390,600), types unbroken 40-letter names and checks that nothing spills. Needs reduced motion to run quickly.</p>
+<!doctype html><meta charset="utf-8"><title>Click and layout checks</title>
+<p>Drives the real page. ?part=table clicks every story, what-if and choice. ?part=sweep measures widths 360 to 1440. ?part=long types 40-letter names. No part runs all three. Needs reduced motion to run quickly.</p>
 <pre id="out">running</pre>
 <script type="module">
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const long = 'W'.repeat(40), bad = [];
-async function until(ok, what) { for (let i = 0; i < 400; i++) { if (ok()) return; await wait(50); } throw Error(`timed out: ${what}`); }
-async function at(width) {
-  const frame = document.body.appendChild(Object.assign(document.createElement('iframe'), { width, height: 900, src: '../index.html' }));
-  const ready = () => frame.contentDocument?.querySelector('#actions button') && !('wait' in frame.contentDocument.getElementById('actions').dataset);
-  await until(ready, `load ${width}`);
-  const doc = frame.contentDocument, $ = (q) => [...doc.querySelectorAll(q)];
-  const press = async (text) => { $('button').find((b) => b.textContent.includes(text)).click(); await wait(30); await until(ready, text); };
-  const type = (q, i, v) => { const e = $(q)[i]; e.value = v; e.dispatchEvent(new Event('input')); };
-  const fits = (where) => {
-    if (doc.documentElement.scrollWidth > width) bad.push(`${width} ${where}: page is ${doc.documentElement.scrollWidth} wide`);
-    for (const t of $('#scene text')) {
-      const a = t.getBoundingClientRect(), panel = t.parentNode.querySelector('rect')?.getBoundingClientRect();
-      if (!a.width) continue;
-      if (a.left < 0 || a.right > width) bad.push(`${width} ${where}: "${t.textContent}" leaves the screen`);
-      if (panel && (a.left < panel.left - 1 || a.right > panel.right + 1)) bad.push(`${width} ${where}: "${t.textContent}" leaves its panel`);
-    }
-    for (const e of $('#answer .line,#answer small,#verdict,#quote,.tag,.card,button')) {
-      const r = e.getBoundingClientRect();
-      if (r.width && (r.left < 0 || r.right > width + 1)) bad.push(`${width} ${where}: ${e.id || e.className || e.textContent} is cut off`);
-    }
-  };
-  for (const key of ['dana', 'luis', 'tomasz', 'grace']) {
-    $(`[data-story=${key}]`)[0].click(); await wait(30); await until(ready, key);
-    fits(`${key} start`);
-    await press('Send it'); fits(`${key} sent`);
-    await press('Go back'); fits(`${key} sealed`);
-    $('#whatifs button')[1].click(); await press('Play it');
-    await press('Send it');
-    if (!/still ha(s|ve) no name/.test(doc.getElementById('answer').innerText)) bad.push(`${width} ${key}: sent while unnamed, but the page doesn't say so`);
-    $('#reset')[0].click();
-    $('#tags input').forEach((_, i) => type('#tags input', i, long));
-    type('#cards input', 0, long); fits(`${key} long bench`);
-    await press('Play it'); fits(`${key} long match`);
-    type('#cards input', 0, ''); type('#cards input', 1, long);
-    await press('Play it'); fits(`${key} long former`);
-    $('#reset')[0].click();
-  }
-  frame.remove();
+const bad = new Set(), notes = [];
+const frame = document.body.appendChild(Object.assign(document.createElement('iframe'), { width: 1440, height: 900, src: '../index.html' }));
+async function until(ok, what) { for (let i = 0; i < 1000; i++) { if (ok()) return; await wait(10); } throw Error(`timed out: ${what}`); }
+const ready = () => frame.contentDocument?.querySelector('#actions button') && !('wait' in frame.contentDocument.getElementById('actions').dataset);
+const $ = (q) => [...frame.contentDocument.querySelectorAll(q)];
+const click = async (e) => { e.click(); await wait(0); await until(ready, e.textContent); };
+const press = (t) => click($('button').find((b) => b.textContent.includes(t)));
+const action = (n) => $('#actions button')[n];
+const type = (q, i, v) => { const e = $(q)[i]; e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); };
+const said = (q) => $(q)[0].textContent;
+const KEYS = ['dana', 'luis', 'tomasz', 'grace'];
+const REASSURING = /nothing|everyone|no conflict|all clear|safe|can read|may read|whole story|covers|looked up/i;
+let width = 1440;
+
+// The words, the flags and the figures on the desk have to agree.
+function agree(where) {
+  const words = said('#answer'), flags = $('#scene text').map((t) => t.textContent);
+  const none = flags.filter((t) => t === 'no name').length, missed = flags.filter((t) => t === 'missed').length;
+  const count = { One: 1, Two: 2, Three: 3, Four: 4, Five: 5 }[words.match(/(\w+) still ha(?:s|ve) no name/)?.[1]] ?? 0;
+  if (REASSURING.test(words)) bad.add(`${where}: reassures: ${words}`);
+  if (none !== count) bad.add(`${where}: ${none} blank figures, words say ${count}: ${words}`);
+  if (!!missed !== /but .* is a client/.test(words)) bad.add(`${where}: flags and words differ on the miss: ${words}`);
 }
-const asked = new URLSearchParams(location.search).get('w');
-const widths = asked ? asked.split(',').map(Number) : [390, 600, 761, 1001, 1200, 1440];
-const begun = performance.now();
-try { for (const width of widths) await at(width); } catch (e) { bad.push(e.message); }
-document.getElementById('out').textContent = bad.length ? `FAIL ${bad.length}\n${[...new Set(bad)].join('\n')}` : `PASS at ${widths.join(', ')} in ${Math.round((performance.now() - begun) / 1000)} s`;
+async function table() {
+  let n = 0;
+  for (const key of KEYS) for (const k of [null, 0, 1, 2]) for (const first of ['ask', 'send']) {
+    await click($(`[data-story=${key}]`)[0]);
+    if (k !== null) await click($('#whatifs button')[k]);
+    const where = `${key} what-if ${k} ${first}`, bench = said('#verdict');
+    if (REASSURING.test(bench)) bad.add(`${where}: practice desk reassures: ${bench}`);
+    agree(`${where} start`);
+    await click(action(first === 'ask' ? 0 : 1)); agree(where);
+    if (first === 'send') { await click(action(0)); agree(`${where} then ask`); }
+    if (said('#answer') !== bench) bad.add(`${where}: the desks differ: ${bench} / ${said('#answer')}`);
+    if (action(1).textContent === 'Send it to the lawyer') { await click(action(1)); agree(`${where} then send`); }
+    n++;
+  }
+  for (const odd of ['unknown', '?', '—', '\u200b', 'n/a']) {
+    await click($('[data-story=dana]')[0]); type('#tags input', 1, odd); await press('Play it'); agree(`odd ${odd}`); n++;
+    if (!said('#answer').includes('One still has no name')) bad.add(`odd "${odd}" released the folder`);
+  }
+  notes.push(`table: ${n} paths`);
+}
+function fits(where) {
+  const doc = frame.contentDocument.documentElement, box = (e) => e.getBoundingClientRect();
+  if (doc.scrollWidth > width) bad.add(`${width} ${where}: page is ${doc.scrollWidth} wide`);
+  if (box($('#verdict')[0]).width < 200) bad.add(`${width} ${where}: verdict is ${Math.round(box($('#verdict')[0]).width)} wide`);
+  for (const e of $('#scene text,#answer .line,#answer small,#verdict .line,#quote,.tag,.card,button')) {
+    const r = box(e), panel = e.ownerSVGElement && e.parentNode.querySelector('rect') && box(e.parentNode.querySelector('rect'));
+    if (r.width && (r.left < -1 || r.right > width + 1)) bad.add(`${width} ${where}: "${e.textContent.slice(0, 30)}" is cut off`);
+    if (r.width && panel && (r.left < panel.left - 1 || r.right > panel.right + 1)) bad.add(`${width} ${where}: "${e.textContent}" leaves its panel`);
+    if (!e.ownerSVGElement && e.scrollWidth > e.clientWidth + 1 && e.clientWidth) bad.add(`${width} ${where}: "${e.textContent.slice(0, 30)}" spills`);
+  }
+}
+async function sweep() {
+  let narrowest = 9999;
+  for (const key of KEYS) {
+    await click($(`[data-story=${key}]`)[0]);
+    for (width = 360; width <= 1440; width += 20) for (const w of width === 760 || width === 1000 ? [width, width + 1] : [width]) {
+      frame.width = width = w;
+      await wait(16); await until(ready, `resize ${w}`);
+      fits(`${key} sweep`);
+      narrowest = Math.min(narrowest, $('#verdict')[0].getBoundingClientRect().width);
+      if (w % 20) width = w - 1;
+    }
+  }
+  notes.push(`sweep: 360 to 1440, narrowest verdict ${Math.round(narrowest)}px`);
+}
+async function long() {
+  for (width of [360, 390, 761, 1001, 1440]) {
+    frame.width = width; await wait(30); await until(ready, `resize ${width}`);
+    for (const key of KEYS) {
+      await click($(`[data-story=${key}]`)[0]);
+      $('#tags input').forEach((_, i) => type('#tags input', i, 'W'.repeat(40)));
+      type('#cards input', 0, 'W'.repeat(40)); fits(`${key} long bench`);
+      await press('Play it'); fits(`${key} long match`);
+      await press('Start over'); await click(action(1)); fits(`${key} long sent`);
+      type('#cards input', 0, ''); type('#cards input', 1, 'W'.repeat(40)); await press('Play it'); fits(`${key} long former`);
+      await press('Reset'); await click(action(1)); fits(`${key} sent`);
+    }
+  }
+  notes.push('long names: 5 widths');
+}
+const begun = performance.now(), part = new URLSearchParams(location.search).get('part');
+try {
+  await until(ready, 'load');
+  frame.contentWindow.addEventListener('error', (e) => bad.add(`script error: ${e.message}`));
+  for (const [name, run] of Object.entries({ table, sweep, long })) if (!part || part === name) { frame.width = width = 1440; await wait(30); await run(); }
+} catch (e) { bad.add(e.message); }
+document.getElementById('out').textContent = `${bad.size ? `FAIL ${bad.size}\n${[...bad].join('\n')}` : 'PASS'}\n${notes.join('; ')} (${Math.round((performance.now() - begun) / 1000)} s)`;
 </script>

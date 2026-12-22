@@ -89,7 +89,7 @@ export function paintFolder(parent, title) {
   el('path', { d: 'M0-26c8-7 14 1 21 4s10 9 9 18-8 12-8 18-13 9-22 9-18 0-22-9-9-10-9-18 3-15 9-18 14-11 22-4z', fill: '#b3261e' }, seal);
   el('path', { d: 'M-8-2v-5a8 8 0 0 1 16 0v5M-12-2h24v16h-24z', fill: 'none', stroke: '#fff', 'stroke-width': 4 }, seal);
   const folder = {
-    g, tag,
+    g, tag, name,
     // Sheet: 1 tucked in, 0 resting, -1 pulled out to read.
     sheet: (t) => sheet.setAttribute('transform', `translate(0 ${t > 0 ? t * 24 : t * 46})`),
     seal(t) {

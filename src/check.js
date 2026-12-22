@@ -1,26 +1,22 @@
-// The whole check. Exact names and listed former names only.
-// Capitals and extra spaces are ignored. No nicknames, no sound-alikes, no guessing.
-export const clean = (name) => (name ?? '').normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
+// Names only. Exact, plus listed former names. Capitals, extra spaces and invisible characters
+// are ignored. No nicknames, no sound-alikes, no guessing.
+export const clean = (text) => (text ?? '').normalize('NFKC').replace(/\s+/g, ' ')
+  .replace(/[\p{Default_Ignorable_Code_Point}\p{Cc}]/gu, '').replace(/[’‘]/g, "'").trim().toLowerCase();
 
-export function findRecord(name, records) {
-  const wanted = clean(name);
-  if (!wanted) return null;
-  for (const record of records) {
-    if (clean(record.name) === wanted) return { record, via: 'name' };
-    if (clean(record.former) === wanted) return { record, via: 'former' };
-  }
-  return null;
+const ROLES = 'person|party|driver|adjuster|insurer|employer|agent|brokerage|company|seller|buyer|client|wife|husband|spouse|mother|father|parent|child';
+const NOT_A_NAME = new RegExp(`^(the |his |her |their |an? )?(unknown|unnamed|unidentified|unsure|anonymous|missing|blank|none|nil|null|undefined|nobody|someone|somebody|name|na|n a|idk|tb[acd]|other|no (name|idea|one)|not (known|sure|given|named|provided|available|stated|listed)|(i )?(dont|do not|cant|cannot) (know|recall|remember|say)|${ROLES})( (yet|name|${ROLES}))*$`);
+
+// A blank, a dash, "?", "unknown" or the role itself isn't a name.
+export function isName(text, role) {
+  const plain = clean(text).replace(/'/g, '').replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
+  return /\p{L}/u.test(plain) && !NOT_A_NAME.test(plain) && clean(text) !== clean(role);
 }
 
-// Three answers, never two: a person with no name is not "no match".
-export function runCheck(people, records) {
-  const results = people.map((person) => {
-    if (!clean(person.name)) return { person, state: 'unnamed' };
-    const hit = findRecord(person.name, records);
-    return hit ? { person, state: 'match', ...hit } : { person, state: 'clear' };
-  });
-  const has = (state) => results.some((r) => r.state === state);
-  return { results, answer: has('match') ? 'match' : has('unnamed') ? 'unnamed' : 'clear' };
+export function findRecord(name, records) {
+  if (!isName(name)) return null;
+  for (const record of records) for (const via of ['name', 'former'])
+    if (isName(record[via]) && clean(record[via]) === clean(name)) return { record, via };
+  return null;
 }
 
 const DRAWERS = ['AD', 'EH', 'IM', 'NR', 'SV', 'WZ'];

@@ -6,13 +6,13 @@ body{margin:0;background:var(--paper);color:var(--ink);font:500 17px/1.45 Archiv
 button,input{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--ink);outline-offset:3px}
-.counter :focus-visible,#add:focus-visible,.card.out :focus-visible{outline-color:#fff}
+.counter :focus-visible,.card.out :focus-visible{outline-color:#fff}
 .office{background:var(--wall);overflow:hidden}
 .kicker{margin:0 0 12px;font-weight:600;color:var(--navy)}
 .intro{max-width:1320px;margin:auto;padding:34px 40px 0;display:grid;grid-template-columns:1.35fr 1fr;gap:48px;align-items:end}
 h1{margin:0;font-size:clamp(33px,4.3vw,62px);line-height:1;letter-spacing:-.035em;font-weight:640;text-wrap:balance}
 .lead p{margin:0 0 14px;font-size:18px}
-.lead a{color:var(--navy);white-space:nowrap}
+.lead a,.fifteen a{color:var(--navy);white-space:nowrap}
 .tabs{display:inline-flex;background:#dcd8ca;border-radius:99px;padding:4px}
 .tabs button{white-space:nowrap;border:0;background:none;border-radius:99px;padding:9px 18px;min-height:44px;font-weight:650}
 .tabs [aria-pressed=true]{background:var(--paper)}
@@ -23,7 +23,8 @@ h1{margin:0;font-size:clamp(33px,4.3vw,62px);line-height:1;letter-spacing:-.035e
 #answer,#verdict,#quote{overflow-wrap:anywhere;min-width:0}
 #answer{margin:0;font-size:clamp(23px,2.5vw,36px);line-height:1.12;font-weight:650;letter-spacing:-.02em;min-height:2.24em;display:flex;flex-direction:column;justify-content:center;text-wrap:balance}
 #answer .line{display:inline-block}
-#answer small{font-size:17px;font-weight:500;letter-spacing:0;line-height:1.35;margin-top:6px}
+#answer small,#verdict small{display:block;text-wrap:pretty;font-size:17px;font-weight:500;letter-spacing:0;line-height:1.35;margin-top:6px}
+.counter a{color:inherit}
 .actions{display:flex;gap:12px;flex-wrap:wrap}
 .actions button,.go{min-height:54px;padding:0 24px;border-radius:12px;border:2px solid var(--paper);background:var(--paper);color:var(--ink);font-weight:700}
 .actions button+button{background:none;color:#fff}
@@ -43,35 +44,37 @@ h2:focus{outline:none}
 .whatifs{display:flex;gap:10px;flex-wrap:wrap}
 .whatifs button{border:2px solid var(--ink);background:none;border-radius:12px;min-height:48px;padding:6px 16px;font-weight:600;text-align:left}
 .whatifs button:hover,.whatifs [aria-pressed=true]{background:#f3d692}
-.desk{display:grid;grid-template-columns:auto minmax(0,1fr);gap:44px;align-items:end;margin-top:26px;background:var(--wall);border-bottom:16px solid #b9793f;border-radius:8px 8px 0 0;padding:26px 30px 0}
+.desk{display:flex;flex-wrap:wrap;justify-content:center;gap:24px 40px;align-items:end;margin-top:26px;background:var(--wall);border-bottom:16px solid #b9793f;border-radius:8px 8px 0 0;padding:26px 30px 0}
 #tags{display:flex;gap:16px}
 .tag{width:min(190px,calc(580px / var(--n)));position:relative;display:block;text-align:center;font-size:15px}
 .tag svg{display:block;width:100%}
 .tag input{position:absolute;left:0;right:0;top:56%;width:100%;text-align:center;background:var(--paper);border:2px solid var(--ink);border-radius:4px;min-height:52px;font:24px/1 Hand,cursive;padding:4px}
 .tag input::placeholder{color:var(--red);opacity:1}
-.outcome{display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr);gap:24px;align-items:end}
+.outcome{flex:1 1 340px;display:grid;grid-template-columns:max(84px,28%) minmax(0,1fr);gap:14px;align-items:end}
 #benchFolder text{font-family:Archivo,sans-serif}
 #benchFolder .hand{font-family:Hand,cursive}
 #benchFolder g{transition:transform .3s,opacity .2s}
-#verdict{margin:0 0 20px;font-size:clamp(21px,2vw,27px);line-height:1.18;font-weight:650;letter-spacing:-.015em;min-height:4.8em;display:flex;align-items:end}
+#verdict{margin:0 0 18px;font-size:clamp(20px,1.8vw,25px);line-height:1.15;font-weight:650;letter-spacing:-.015em;min-height:7.5em;display:flex;flex-direction:column;justify-content:end}
+#verdict small{font-size:16px}
 .drawer{background:#0f2440;padding:34px 26px 0}
 #cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:0 14px}
 .card{position:relative;min-width:0;background:var(--paper);border-radius:4px 4px 0 0;border-top:12px solid var(--gold);padding:12px 16px 14px;margin-top:14px;transition:transform .3s,background .2s}
+.card.missed{border-top-color:#8a4b00;background:#ffeac4}
+.card strong{display:block;font:25px/1.1 Hand,cursive}
 .card label{font-size:14px;display:block}
 .card input{display:block;width:100%;border:0;border-bottom:1px solid #8b8172;border-radius:0;background:none;font:23px/1.2 Hand,cursive;min-height:44px;padding:2px 0}
-.card p{font-size:14px;margin:10px 0 0;min-height:2.9em}
+.card p{font-size:14px;margin:6px 0 0;min-height:1.45em}
 .card button{background:none;border:0;padding:0;text-decoration:underline;min-height:44px;font-weight:650}
 .card.hit{border-top-color:var(--red);background:#ffe9df;transform:translateY(-22px);box-shadow:0 22px 0 #ffe9df}
-#add{margin-top:14px;min-height:140px;border:2px dashed #e0a63a;border-bottom:0;border-radius:4px 4px 0 0;background:none;color:#fff;font-weight:650}
 .card.out{background:none;color:#fff;border:2px dashed #9fb2cc}
-.card.out label,.card.out p{opacity:.55}
+.card.out strong,.card.out p{opacity:.55}
 .front{background:#2b5183;margin:0 -26px;padding:14px 26px;border-top:8px solid #3b669d;color:#fff;position:relative;font-size:19px;font-weight:650}
 .after{display:flex;gap:10px 22px;align-items:center;flex-wrap:wrap;margin-top:22px}
 .after p{margin:0;font-size:15px;flex:1 1 260px}
 
 .fifteen{max-width:1160px;margin:auto;padding:110px 24px 0}
 .fifteen>p{margin:14px 0 26px;max-width:68ch}
-#samples{display:grid;grid-template-columns:repeat(8,1fr);gap:16px 12px}
+#samples{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:16px 12px}
 #samples button{border:0;background:none;padding:0 0 6px;border-radius:8px;font-size:14px;line-height:1.2;font-weight:600;overflow:hidden}
 #samples svg{display:block;width:100%;margin-bottom:6px}
 .peek{transform:translateY(12px);transition:transform .25s}
@@ -89,8 +92,6 @@ footer{max-width:1160px;margin:auto;padding:70px 24px 50px;font-size:15px}
  .intro{grid-template-columns:1fr;gap:10px;padding:18px 40px 6px}
  #scene{max-width:560px}
  .counter{min-height:0}
- .desk{grid-template-columns:minmax(0,1fr);gap:20px}
- #tags{justify-content:center}
  .tag{width:min(190px,calc((100vw - 200px) / var(--n)))}
 }
 @media(max-width:760px){
@@ -107,18 +108,16 @@ footer{max-width:1160px;margin:auto;padding:70px 24px 50px;font-size:15px}
  .bench{padding:60px 16px 0}
  .whatifs button{flex:1 1 100%}
  .desk{padding:20px 12px 0}
- #tags{flex-wrap:wrap}
+ #tags{flex-wrap:wrap;justify-content:center}
  .tag{width:min(168px,calc(50% - 8px))}
  .tag svg{width:78%;margin:auto}
  .tag input{font-size:20px;padding:2px;top:54%}
- .outcome{grid-template-columns:128px 1fr;gap:16px;align-items:center}
- #verdict{font-size:20px;margin:0;align-items:center}
  .drawer{padding:24px 10px 0}
  #cards{grid-template-columns:1fr 1fr;gap:0 8px}
+ #verdict{min-height:5.5em}
  .card{padding:8px 10px}
  .card input{font-size:20px}
  .front{margin:0 -10px;padding:12px 14px}
  .fifteen{padding:80px 16px 0}
- #samples{grid-template-columns:repeat(3,1fr)}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}

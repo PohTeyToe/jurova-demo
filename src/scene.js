@@ -1,12 +1,12 @@
 // The front desk. Visitor text only ever goes in through textContent.
-import { clean, drawerFor } from './check.js';
+import { drawerFor } from './check.js';
 import { el, fitText, paintFigure, paintFolder, cellWidth } from './figures.js';
 
-const WIDE = { w: 1440, h: 400, desk: 372, folder: [52, 372, .98], dolls: [622, 380, 620, 1.16], cab: [952, 26, 1, 2], file: [950, 30, 1.12], door: 1336 };
-const TALL = { w: 390, h: 306, desk: 280, folder: [12, 160, .55], dolls: [195, 292, 382, .57], cab: [176, 22, .51, 3], file: [172, 26, .84], door: null };
+const WIDE = { w: 1440, h: 400, desk: 372, folder: [52, 372, .98], dolls: [622, 380, 620, 1.16], cab: [952, 26, 1, 2], file: [950, 30, 1.12], door: 1336, clock: [622, 74, 64], flag: 17 };
+const TALL = { w: 390, h: 306, desk: 280, folder: [12, 160, .55], dolls: [195, 292, 382, .57], cab: [176, 22, .51, 3], file: [172, 26, .84], door: null, clock: [81, 107, 28], flag: 19.5 };
 export const SMALL = '(max-width:1000px)';
 const RANGE = ['A–D', 'E–H', 'I–M', 'N–R', 'S–V', 'W–Z'];
-const FLAG = { clear: ['no match', '#2d6a4f'], match: ['match', '#b3261e'], unnamed: ['no name', '#16263d'] };
+const FLAG = { checked: ['no match', '#2d6a4f'], match: ['match', '#b3261e'], missed: ['missed', '#8a4b00'], unnamed: ['no name', '#16263d'] };
 
 export class Scene {
   constructor(svg) { this.svg = svg; this.run = 0; this.paused = false; this.instant = false; }
@@ -95,13 +95,13 @@ export class Scene {
     const lines = [-3, 19].map((y) => el('text', { y, 'text-anchor': 'middle', class: 'hand' }, label));
     const flag = el('g', { transform: `translate(0 ${headY - 42})` }, g);
     const doll = { g, x, person, fill, lines, flag, width };
-    this.setName(doll, person.name, true);
+    this.setName(doll, person, true);
     return doll;
   }
 
-  setName(doll, name, now) {
-    const words = clean(name) ? name.trim().split(/\s+/) : null;
-    const text = words ? [words.slice(0, -1).join(' ') || words[0], words.length > 1 ? words.at(-1) : ''] : doll.person.role.split(/ (?=\S+$)/);
+  setName(doll, person, now) {
+    const words = person.state === 'unnamed' ? null : person.name.split(/\s+/);
+    const text = words ? [words.slice(0, -1).join(' ') || words[0], words.length > 1 ? words.at(-1) : ''] : person.role.split(/ (?=\S+$)/);
     doll.lines.forEach((line, k) => {
       fitText(line, text[k] ?? '', doll.width - 8, 23, 16);
       line.setAttribute('fill', words ? '#16263d' : '#b3261e');
@@ -111,10 +111,12 @@ export class Scene {
   }
 
   setFlag(doll, state) {
-    const [text, fill] = FLAG[state], w = text.length * 9 + 18;
+    const [text, fill] = FLAG[state], size = this.L.flag;
     doll.flag.replaceChildren();
-    el('rect', { x: -w / 2, y: -15, width: w, height: 28, rx: 14, fill }, doll.flag);
-    el('text', { y: 5, 'text-anchor': 'middle', 'font-size': 17, 'font-weight': 700, fill: '#fff' }, doll.flag, text);
+    const pill = el('rect', { y: -size * .88, height: size * 1.65, rx: size * .82, fill }, doll.flag);
+    const w = el('text', { y: size * .3, 'text-anchor': 'middle', 'font-size': size, 'font-weight': 700, 'letter-spacing': -.4, fill: '#fff' }, doll.flag, text).getComputedTextLength() + (size > 17 ? 7 : 16);
+    pill.setAttribute('x', -w / 2);
+    pill.setAttribute('width', w);
   }
 
   // The chain is folded inside the folder, then pulls open across the desk.
@@ -127,18 +129,25 @@ export class Scene {
     });
   }
 
+  // The chain already open, for every step after the first.
+  stand(people) {
+    const [cx, cy, s] = this.dollsAt;
+    this.dollLayer.setAttribute('transform', `translate(${cx} ${cy}) scale(${s})`);
+    this.dolls.forEach((d, i) => { d.g.setAttribute('transform', `translate(${d.x} 0)`); this.setFlag(d, people[i].state); });
+  }
+
   // People whose names share a drawer go together. People with no name find no drawer to open.
-  async checkAll(results, only) {
+  async checkAll(people, only) {
     const groups = new Map();
-    results.forEach((result, i) => {
-      if (only && !only.includes(i)) return this.setFlag(this.dolls[i], result.state);
-      const drawer = result.state === 'unnamed' ? -1 : drawerFor(result.person.name, result.person.company);
+    people.forEach((person, i) => {
+      if (only && !only.includes(i)) return this.setFlag(this.dolls[i], person.state);
+      const drawer = person.state === 'unnamed' ? -1 : drawerFor(person.name, person.company);
       groups.set(drawer, [...(groups.get(drawer) ?? []), i]);
     });
     for (const [drawer, group] of [...groups].sort(([a], [b]) => (a < 0) - (b < 0))) {
       if (drawer < 0) await this.noDrawer(group);
-      else await this.lookUp(drawer, group, group.some((i) => results[i].state === 'match'));
-      group.forEach((i) => this.setFlag(this.dolls[i], results[i].state));
+      else await this.lookUp(drawer, group, group.some((i) => people[i].state === 'match'));
+      group.forEach((i) => this.setFlag(this.dolls[i], people[i].state));
     }
   }
 
@@ -169,14 +178,33 @@ export class Scene {
     cards.forEach((c) => c.g.remove());
   }
 
-  async showFile({ record, via }) {
+  // Forty minutes of a consultation, in a second and a half.
+  runClock() {
+    const [x, y, r] = this.L.clock;
+    const g = el('g', { transform: `translate(${x} ${y}) scale(${r / 60})` }, this.top);
+    el('circle', { r: 60, fill: '#fff', stroke: '#16263d', 'stroke-width': 6 }, g);
+    const wedge = el('path', { fill: '#f0b8b0' }, g);
+    for (let k = 0; k < 12; k++) el('path', { d: 'M0-52V-44', stroke: '#16263d', 'stroke-width': 4, transform: `rotate(${k * 30})` }, g);
+    const hand = el('path', { d: 'M0 6V-44', stroke: '#b3261e', 'stroke-width': 6, 'stroke-linecap': 'round' }, g);
+    // Beside the clock where there's room. On a phone the clock sits on the folder instead.
+    const label = el('text', { x: 74, y: 9, 'font-size': 26, 'font-weight': 700, fill: '#16263d' }, this.L.door ? g : null);
+    if (!this.L.door) this.folder.name.setAttribute('opacity', 0);
+    return this.tween(1500, (t) => {
+      const a = t * Math.PI * 4 / 3;
+      wedge.setAttribute('d', `M0 0V-41A41 41 0 ${a > Math.PI ? 1 : 0} 1 ${41 * Math.sin(a)} ${-41 * Math.cos(a)}z`);
+      hand.setAttribute('transform', `rotate(${t * 240})`);
+      label.textContent = `${Math.round(t * 40)} min`;
+    });
+  }
+
+  async showFile({ record, via, state }) {
     const [x, y, s] = this.L.file;
     const g = el('g', {}, this.top);
-    el('path', { d: 'M0 0h142l12 16h100v108H0z', fill: '#b3261e' }, g);
+    el('path', { d: 'M0 0h142l12 16h100v108H0z', fill: FLAG[state][1] }, g);
     el('rect', { x: 8, y: 24, width: 238, height: 92, fill: '#fffdf7' }, g);
-    el('text', { x: 14, y: 17, 'font-size': 15, 'font-weight': 700, fill: '#fff' }, g, 'Current client');
+    el('text', { x: 14, y: 17, 'font-size': 15, 'font-weight': 700, fill: '#fff' }, g, state === 'missed' ? 'Still a client' : 'Current client');
     const name = record.name.trim(), former = record.former.trim();
-    const rows = via === 'former' ? [name || former, name ? `was ${former}` : 'a former name'] : [name, record.role.replace(/^client, /, '')];
+    const rows = via === 'former' ? [name || former, name ? `was ${former}` : 'a former name'] : [name, record.about];
     rows.forEach((text, k) => fitText(el('text', { x: 20, y: 60 + k * 32, class: k ? '' : 'hand', 'font-weight': k ? 600 : 400, fill: '#16263d' }, g), text, 214, k ? 18 : 30, k ? 13 : 18));
     await this.tween(380, (t) => { g.setAttribute('transform', `translate(${x} ${y + (1 - t) * 90}) scale(${s})`); g.setAttribute('opacity', t); });
   }

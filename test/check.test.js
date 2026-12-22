@@ -1,79 +1,110 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { runCheck, drawerFor } from '../src/check.js';
-import { stories, firmRecords } from '../src/stories.js';
+import { isName, findRecord, drawerFor } from '../src/check.js';
+import { stories, clients } from '../src/stories.js';
 import { samples } from '../src/samples.js';
-import { deskVerdict, sentVerdict, benchVerdict, why } from '../src/verdict.js';
+import { newState, tryWhatIf, resolve, GUIDE } from '../src/result.js';
 
-const all = Object.entries(stories);
-const answered = (s, change = {}) => s.people.map((p, i) => ({ ...p, name: change[i] ?? (p.name || p.supplied) }));
-const words = (v) => (typeof v === 'string' ? v : `${v.big} ${v.small}`);
-const verdicts = (c, s) => [deskVerdict(c, s), sentVerdict(c, s), benchVerdict(c, s)].map(words);
-function whatIf(s, [, w]) {
-  const recs = structuredClone(firmRecords).filter((r) => r.name !== w.out);
-  if (w.former) recs.find((r) => r.name === w.former[0]).former = w.former[1];
-  return runCheck(answered(s, w.supplied), recs);
+const keys = Object.keys(stories);
+const STEPS = [{}, { asked: true }, { sent: true }, { asked: true, sent: true }];
+const text = (r) => `${r.big} ${r.small}`;
+const REASSURING = /nothing|everyone|everybody|every person|no conflict|all clear|all good|safe|can read|may read|whole story|covers|looked up|good to go/i;
+const ODD = ['', '   ', '?', '???', '-', '—', '...', '\u200b', '\u2060 \ufeff', '\u3164', '\u2800', '123', 'unknown', 'Unknown', ' UNKNOWN. ', '(unknown)', 'un\u200bknown', 'n/a', 'N.A.', 'none', 'no name', 'not known', 'not sure', 'don’t know', "I don't know", 'TBD', 'tbc', 'unnamed', 'the driver', 'other driver', 'his wife', 'unknown person'];
+
+// What must hold for any result at all.
+function honest(r, where) {
+  const said = text(r), what = `${where}: ${said}`;
+  assert.doesNotMatch(said, REASSURING, what);
+  assert.equal(r.people.length, r.unnamed.length + r.matches.length + r.missed.length + r.checked.length);
+  if (r.unnamed.length) assert.match(said, new RegExp(`${['', 'One', 'Two', 'Three', 'Four', 'Five'][r.unnamed.length]} still ha(s|ve) no name`), what);
+  for (const p of r.matches) if (!p.scripted) assert.ok(said.includes(p.name), what);
+  if (r.missed.length) assert.ok(said.includes(`${r.missed[0].record.name} is a client`), what);
+  if (r.notDrawn && !r.unnamed.length && !r.matches.length) assert.ok(said.includes(r.notDrawn), what);
+  if (!r.unnamed.length && !r.sent) assert.match(said, /A\slawyer decides\.$/, what);
+  assert.equal(r.folder, r.sent ? 'sent' : r.matches.length ? 'sealed' : 'waiting', what);
 }
 
-test('each story starts unnamed and ends at one current client', () => {
-  for (const [k, s] of all) {
-    const first = runCheck(s.people, firmRecords);
-    assert.equal(first.answer, 'unnamed', k);
-    assert.ok(first.results.every((r) => r.state === (r.person.name ? 'clear' : 'unnamed')), k);
-    const hits = runCheck(answered(s), firmRecords).results.filter((r) => r.state === 'match');
-    assert.deepEqual(hits.map((h) => h.person.name), [s.clash[0]], k);
+test('table: every story, what-if and step is honest', () => {
+  for (const key of keys) for (const k of [null, 0, 1, 2]) for (const step of STEPS) {
+    const state = k === null ? newState(key) : tryWhatIf(key, k), r = resolve(state, step);
+    honest(r, `${key} what-if ${k} ${JSON.stringify(step)}`);
+    if (!step.asked) continue;
+    assert.deepEqual([r.matches.length, r.missed.length, r.unnamed.length], { null: [1, 0, 0], 0: [0, 1, 0], 1: [0, 0, 1], 2: [0, 0, 0] }[k], `${key} ${k}`);
   }
 });
-test('blocker 1: no client file is about the same dispute, or shares a surname already checked', () => {
-  const last = (n) => n.split(' ').at(-1);
-  for (const r of firmRecords) assert.doesNotMatch(r.role, /loan|divorce|separat|crash|injur|insur|kitchen|bankrupt/i);
-  for (const [, s] of all) for (const p of s.people.filter((x) => x.name))
-    assert.ok(firmRecords.every((r) => last(r.name) !== last(p.name) && last(r.former) !== last(p.name)));
+test('table: every odd reply, in every blank, counts as no name', () => {
+  for (const key of keys) stories[key].people.forEach((p, i) => {
+    if (p.name) return;
+    for (const odd of [...ODD, p.role, p.role.toUpperCase()]) for (const step of STEPS) {
+      const state = newState(key);
+      state.replies[i] = odd;
+      state.records.at(-1).name = odd;
+      const r = resolve(state, step);
+      honest(r, `${key} ${JSON.stringify(odd)}`);
+      if (!r.sent) assert.equal(r.people[i].state, 'unnamed', `${key} ${JSON.stringify(odd)}`);
+    }
+  });
 });
-test('blocker 2: while anyone has no name, every verdict says so and none reassures', () => {
-  for (const [k, s] of all) {
-    const blanks = s.people.map((p, i) => i).filter((i) => !s.people[i].name);
-    for (let mask = 1; mask < 2 ** blanks.length; mask++) for (const recs of [firmRecords, []]) {
-      const change = Object.fromEntries(blanks.filter((_, b) => mask & (1 << b)).map((i) => [i, '']));
-      for (const text of verdicts(runCheck(answered(s, change), recs), s)) {
-        assert.match(text, /still ha(s|ve) no name/, `${k}: ${text}`);
-        assert.doesNotMatch(text, /nothing|everyone|no conflict|No exact match|can read it/i, `${k}: ${text}`);
-      }
+test('real names are names', () => {
+  for (const n of ['June', '李小龙', 'Ng', 'Noor Nasser', 'O’Neil', 'Unknown Mortal Ltd', 'Noname Beer Co', '1234567 Ontario Inc.', 'Norma Blank', 'Mark None Jr', 'Zoë']) assert.ok(isName(n), n);
+});
+test('each story starts unnamed, ends at one client, and sending surfaces only that client', () => {
+  for (const key of keys) {
+    const first = resolve(newState(key)), sent = resolve(newState(key), { sent: true });
+    assert.ok(first.unnamed.length && !first.matches.length);
+    assert.equal(sent.matches[0].record.name, stories[key].hit.client);
+    assert.equal(sent.unnamed.length, first.unnamed.length - 1);
+    assert.equal(sent.guide, GUIDE);
+  }
+});
+test('the scripted reason needs the right role, name and card', () => {
+  const luis = newState('luis');
+  luis.replies[3] = 'Sam Lee'; luis.replies[5] = 'Carla Dunn';
+  assert.doesNotMatch(text(resolve(luis, { asked: true })), /pickup/);
+  assert.match(text(resolve(luis, { asked: true })), /Carla Dunn is on a client’s card/);
+  const own = newState('luis');
+  own.records.find((r) => r.name === 'Carla Benning').out = true;
+  own.records.at(-1).former = 'Carla Dunn';
+  assert.match(text(resolve(own, { asked: true })), /Carla Dunn is on a client’s card/);
+});
+test('two matches name both, at every step', () => {
+  for (const key of keys) {
+    const state = newState(key), i = stories[key].people.findIndex((p, k) => !p.name && k !== stories[key].hit.at);
+    state.records.at(-1).name = i < 0 ? stories[key].people[0].name : state.replies[i];
+    for (const step of [{ asked: true }, { sent: true }]) {
+      const r = resolve(state, step);
+      assert.equal(r.matches.length, 2);
+      honest(r, key);
+      for (const p of r.matches) assert.ok(text(r).includes(p.name.split(' ')[0]), text(r));
     }
   }
 });
-test('blocker 3: 4 blank, 4 either way, 7 held, and all four blanks are playable', () => {
+test('exact only: capitals, spaces and invisible characters are ignored, near spellings are not', () => {
+  const rec = [{ name: 'June Harlow', former: '' }];
+  for (const n of ['  june   HARLOW ', 'June\u200b Harlow']) assert.ok(findRecord(n, rec));
+  assert.equal(findRecord('June Harlowe', rec), null);
+});
+test('no client file is about the same dispute or shares a surname already checked', () => {
+  const last = (n) => n.split(' ').at(-1);
+  for (const c of clients) {
+    assert.doesNotMatch(c.about, /loan|divorce|separat|crash|injur|insur|kitchen|bankrupt/i);
+    for (const key of keys) for (const p of stories[key].people.filter((x) => x.name)) assert.ok(![last(c.name), last(c.former)].includes(last(p.name)));
+  }
+});
+test('samples: 4 blank, 4 either way, 7 held, and the four blanks are playable', () => {
   const of = (kind) => samples.filter((s) => s.kind === kind);
   assert.deepEqual([of('blank').length, of('unsure').length, of('held').length, samples.length], [4, 4, 7, 15]);
-  assert.ok(of('unsure').some((s) => s.slug === 'immigration-law'));
-  assert.deepEqual(of('blank').map((s) => s.url).sort(), all.map(([, s]) => s.link).sort());
+  assert.deepEqual(of('blank').map((s) => s.url).sort(), keys.map((k) => stories[k].link).sort());
 });
-test('blocker 4: the page says the firm is made up, and never says what the live product lacks', async () => {
-  const page = await readFile(new URL('../index.html', import.meta.url), 'utf8');
-  assert.match(page, /made-up law firm, using your public sample memos[\s\S]*id="scene"/);
-  const everything = page + (await Promise.all(['main', 'verdict', 'stories'].map((f) => readFile(new URL(`../src/${f}.js`, import.meta.url), 'utf8')))).join('');
-  assert.doesNotMatch(everything, /can say it too|your (product|check|software) (misses|can|does|should)/i);
-});
-test('blocker 5: the insurers and adjuster are on the desk, and verdicts cover only the desk', () => {
-  const roles = stories.luis.people.map((p) => p.role).join();
-  for (const r of ['Luis’s insurer', 'pickup’s insurer', 'adjuster', 'other driver', 'his employer']) assert.ok(roles.includes(r), r);
+test('everyone the injury memo lists is on the desk, and stories that leave someone out say so', () => {
+  assert.deepEqual(stories.luis.people.map((p) => p.role), ['new client', 'his employer', 'Luis’s insurer', 'other driver', 'pickup’s insurer', 'adjuster']);
   for (const k of ['tomasz', 'grace']) assert.ok(stories[k].notDrawn);
-  for (const [, s] of all) for (const text of verdicts(runCheck(answered(s), []), s)) assert.doesNotMatch(text, /in the story|whole story|every person/i);
 });
-test('what-ifs give the result each button promises', () => {
-  for (const [k, s] of all) assert.deepEqual(s.whatIfs.map((w) => whatIf(s, w).answer), ['clear', 'unnamed', 'clear'], k);
-});
-test('a former-name match never invents a current name', () => {
-  const hit = (record) => runCheck([{ name: 'Ann Lee' }], [record]).results[0];
-  assert.equal(why(hit({ name: '', former: 'Ann Lee' }), stories.dana), 'Ann Lee is listed as a former name on a client’s card.');
-  assert.equal(why(hit({ name: 'Ann Ray', former: 'Ann Lee' }), stories.dana), 'Ann Lee is a former name of Ann Ray.');
-});
-test('exact only: capitals and spaces are ignored, near spellings and blanks are not matched', () => {
-  const rec = [{ name: 'June Harlow', former: '' }];
-  assert.equal(runCheck([{ name: '  june   HARLOW ' }], rec).answer, 'match');
-  assert.equal(runCheck([{ name: 'June Harlowe' }], rec).answer, 'clear');
-  assert.equal(runCheck([{ name: ' ' }], [{ name: ' ', former: '' }]).answer, 'unnamed');
+test('the page says the firm is made up and claims nothing about the live product', async () => {
+  const [page, ...src] = await Promise.all(['index.html', 'src/main.js', 'src/result.js', 'src/stories.js'].map((f) => readFile(new URL(`../${f}`, import.meta.url), 'utf8')));
+  assert.match(page, /made-up law firm, using your public sample memos[\s\S]*id="scene"/);
+  assert.doesNotMatch([page, ...src].join(''), /can say it too|your (product|check|software) (misses|can|does|should)/i);
 });
 test('drawers', () => {
   assert.deepEqual([drawerFor('Dana Whitfield'), drawerFor('Harbourline Distribution', true), drawerFor('Zoë Élan'), drawerFor('李小龙')], [5, 1, 1, 0]);

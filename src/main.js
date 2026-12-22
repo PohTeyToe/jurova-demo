@@ -1,30 +1,23 @@
-import { runCheck, clean } from './check.js';
-import { stories, firmRecords } from './stories.js';
+import { stories } from './stories.js';
 import { samples } from './samples.js';
-import { deskVerdict, sentVerdict, benchVerdict, theHit } from './verdict.js';
+import { newState, tryWhatIf, resolve } from './result.js';
 import { Scene, SMALL } from './scene.js';
 import { el, paintFigure, paintFolder } from './figures.js';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+const link = (href, text) => make('a', { href, target: '_blank', rel: 'noreferrer', textContent: text });
 const scene = new Scene($('scene'));
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 const glide = () => (still.matches ? 'auto' : 'smooth');
-let key = 'dana', asked = false, keepFocus = false;
-let records, supplied;
+let state, keepFocus = false;
 
-function resetInputs() {
-  records = structuredClone(firmRecords);
-  supplied = Object.fromEntries(Object.entries(stories).map(([k, s]) => [k, s.people.map((p) => p.supplied)]));
-}
-const isBlank = (i) => stories[key].people[i].supplied !== undefined;
-const blanks = () => stories[key].people.map((_, i) => i).filter(isBlank);
-const people = (answered) => stories[key].people.map((p, i) => ({ ...p, name: isBlank(i) ? (answered ? supplied[key][i] : '') : p.name }));
-const check = (answered) => runCheck(people(answered), records.filter((r) => !r.out));
-function say(big, small = '') {
-  // Lines break between sentences first.
-  $('answer').replaceChildren(make('span', {}, ...big.split(/(?<=[.…]) /).flatMap((s, i) => [i ? ' ' : '', make('span', { className: 'line', textContent: s })])));
-  if (small) $('answer').append(make('small', { textContent: small }));
+// Both desks print a result with this. Lines break between sentences first.
+function print(target, { big, small, guide }) {
+  const next = make('p', {}, make('span', {}, ...big.split(/(?<=[.…:]) /).flatMap((s, i) => [i ? ' ' : '', make('span', { className: 'line', textContent: s })])));
+  if (small || guide) next.append(make('small', { textContent: small ?? '' }));
+  if (guide) next.lastChild.append(' ', link(guide.url, 'Your guide'), `: “${guide.text}”`);
+  if (next.innerHTML !== target.innerHTML) target.replaceChildren(...next.childNodes);
 }
 function offer(...choices) {
   $('actions').replaceChildren(...choices.map(([text, act]) => make('button', { textContent: text, onclick: act })));
@@ -38,153 +31,129 @@ function setPaused(on) {
   scene.paused = on;
   $('pause').textContent = on ? 'Play' : 'Pause';
 }
-// A newer run cancels an older one. Only that cancellation is swallowed.
-function play(steps) {
-  scene.run++;
-  scene.instant = still.matches;
-  setPaused(false);
-  $('pause').dataset.idle = '';
-  if (!still.matches) delete $('pause').dataset.idle;
-  keepFocus ||= $('actions').contains(document.activeElement) || document.activeElement === $('replay');
-  $('actions').dataset.wait = '';
-  steps().catch((e) => { if (e.name !== 'AbortError') throw e; });
-}
 const toBench = () => { $('bench').scrollIntoView({ behavior: glide() }); $('benchTitle').focus({ preventScroll: true }); };
 
-function arrive(walk) {
-  asked = false;
-  const story = stories[key], result = check(false);
+// ---- The front desk plays one step: the first check, the replies, or sending the folder on.
+// A newer run cancels an older one, and starts only once the older one has stopped drawing.
+let last = Promise.resolve();
+function show(step = {}, { quiet = false, walk = false } = {}) {
+  const run = ++scene.run;
+  setPaused(false);
+  keepFocus ||= $('actions').contains(document.activeElement) || document.activeElement === $('replay');
+  $('actions').dataset.wait = '';
+  last = last.then(() => {
+    if (run !== scene.run) return null;
+    scene.instant = quiet || still.matches;
+    if (scene.instant) $('pause').dataset.idle = ''; else delete $('pause').dataset.idle;
+    return play(resolve(state, { asked: step.asked && step.sent }), resolve(state, step), walk);
+  }).catch((e) => { if (e.name !== 'AbortError') reportError(e); });
+}
+async function play(before, result, walk) {
+  const { story, asked, sent, people, matches } = result;
+  const saying = (big) => scene.instant || print($('answer'), { big });
+  scene.build(story, before.people);
+  if (!asked && !sent) {
+    saying('Checking the names…');
+    if (walk) await scene.walkIn();
+    await scene.unfold();
+    await scene.checkAll(people);
+  } else {
+    scene.stand(before.people);
+    saying(sent ? 'The lawyer reads it, then the meeting starts…' : 'Names in. Checking again…');
+    if (sent) await scene.sendFolder();
+    if (sent && matches.length) await scene.runClock();
+    const open = people.map((_, i) => i).filter((i) => before.people[i].state === 'unnamed');
+    await Promise.all(open.map((i) => scene.setName(scene.dolls[i], people[i])));
+    if (sent) scene.stand(people); else await scene.checkAll(people, open);
+  }
+  if (result.file) await scene.showFile(result.file);
+  if (result.folder === 'sealed') await scene.sealFolder();
+  print($('answer'), result);
+  const again = ['Start over', () => show()], own = ['Try your own names', toBench];
+  const ask = asked ? ['Fill in the name', toBench] : [sent ? 'Go back and ask' : story.ask, () => show({ asked: true })];
+  if (sent) offer(ask, again);
+  else if (result.folder === 'waiting' && result.unnamed.length) offer(ask, ['Send it to the lawyer', () => show({ asked, sent: true })]);
+  else offer(own, again);
+}
+
+function open(key, how) {
+  state = newState(key);
+  const { story, notDrawn } = resolve(state);
   $('title').textContent = story.title;
   $('lead').textContent = story.lead;
-  $('scope').textContent = `Replies and client records are made up.${story.notDrawn ? ` Not drawn: ${story.notDrawn}.` : ''}`;
+  $('scope').textContent = `Replies and client records are made up.${notDrawn ? ` Not drawn: ${notDrawn}.` : ''}`;
   $('source').href = story.link;
   $('sceneTitle').textContent = `A law firm’s front desk. ${story.folder} is a folder. Its people stand as a paper chain beside a filing cabinet. Anyone with no name is a blank outline.`;
   document.querySelectorAll('[data-story]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.story === key));
   drawBench();
-  play(async () => {
-    scene.build(story, people(false));
-    say('Checking the names…');
-    if (walk === true) await scene.walkIn();
-    await scene.unfold();
-    await scene.checkAll(result.results);
-    await conclude(result);
-  });
+  show({}, how);
 }
 
-async function conclude(c) {
-  const hit = theHit(c), { big, small } = deskVerdict(c, stories[key]);
-  if (hit) { await scene.showFile(hit); await scene.sealFolder(); }
-  else if (c.answer === 'clear') await scene.sendFolder();
-  say(big, small);
-  if (c.answer === 'unnamed') return offer(asked ? ['Fill in the name', toBench] : [stories[key].ask, supply], ['Send it to the lawyer', letThrough]);
-  offer(['Try your own names', toBench], ['Start over', () => arrive()]);
-}
-
-function supply() {
-  asked = true;
-  const cast = people(true), result = check(true);
-  play(async () => {
-    scene.build(stories[key], people(false));
-    say('Names in. Checking again…');
-    scene.dolls.forEach((d) => d.g.setAttribute('transform', `translate(${d.x} 0)`));
-    const [cx, cy, s] = scene.dollsAt;
-    scene.dollLayer.setAttribute('transform', `translate(${cx} ${cy}) scale(${s})`);
-    await Promise.all(blanks().map((i) => scene.setName(scene.dolls[i], cast[i].name)));
-    await scene.checkAll(result.results, blanks());
-    await conclude(result);
-  });
-}
-
-function letThrough() {
-  const later = check(true), hit = theHit(later);
-  play(async () => {
-    say('The folder goes to the lawyer…');
-    await scene.sendFolder();
-    if (hit) { await scene.wait(400); await scene.showFile(hit); }
-    const { big, small } = sentVerdict(later, stories[key]);
-    say(big, small);
-    offer(asked ? ['Fill in the name', toBench] : ['Go back and ask', supply], ['Start over', () => arrive()]);
-  });
-}
-
-// ---- The practice desk: every edit re-runs the same check at once.
+// ---- The practice desk shows the same result, live. Any change also puts the front desk back to its start.
 let bench;
 function drawBench() {
-  const story = stories[key];
-  $('tags').style.setProperty('--n', blanks().length);
-  bench = { tags: [], cards: new Map() };
-  $('tags').replaceChildren(...blanks().map((i) => {
-    const p = story.people[i];
+  const { story } = resolve(state);
+  const input = (props, set) => make('input', { maxLength: 40, autocomplete: 'off', spellcheck: false, ...props, oninput: (e) => {
+    set(e.target.value);
+    changed();
+  } });
+  bench = { tags: [], cards: [] };
+  $('tags').replaceChildren(...story.people.flatMap((p, i) => {
+    if (p.name) return [];
     const svg = el('svg', { viewBox: '-62 -196 124 200', 'aria-hidden': 'true' });
-    const { fill } = paintFigure(svg, p.look, false, false);
-    const input = make('input', { value: supplied[key][i], maxLength: 40, autocomplete: 'off', spellcheck: false, placeholder: 'no name' });
-    input.oninput = () => { supplied[key][i] = input.value; edited(); };
-    bench.tags.push({ i, fill });
-    return make('label', { className: 'tag' }, svg, input, make('span', { textContent: p.role }));
+    bench.tags.push({ i, fill: paintFigure(svg, p.look, false, false).fill });
+    return [make('label', { className: 'tag' }, svg, input({ value: state.replies[i], placeholder: 'no name' }, (v) => { state.replies[i] = v; }), make('span', { textContent: p.role }))];
   }));
-  const svg = $('benchFolder');
-  svg.replaceChildren();
-  bench.folder = paintFolder(svg, story.folder);
-  $('whatifs').replaceChildren(...story.whatIfs.map(([text, change, note]) => make('button', { textContent: text, onclick: (e) => {
-    resetInputs();
-    for (const [i, name] of Object.entries(change.supplied ?? {})) supplied[key][i] = name;
-    if (change.out) records.find((r) => r.name === change.out).out = true;
-    if (change.former) records.find((r) => r.name === change.former[0]).former = change.former[1];
-    const at = [...e.target.parentNode.children].indexOf(e.target);
+  $('tags').style.setProperty('--n', bench.tags.length);
+  $('benchFolder').replaceChildren();
+  bench.folder = paintFolder($('benchFolder'), story.folder);
+  $('whatifs').replaceChildren(...story.whatIfs.map(({ text }, k) => make('button', { textContent: text, onclick: () => {
+    state = tryWhatIf(state.key, k);
     drawBench();
-    $('whatifs').children[at].focus({ preventScroll: true });
-    $('whatifs').children[at].setAttribute('aria-pressed', 'true');
-    if (note) judge(note);
+    show({}, { quiet: true });
+    $('whatifs').children[k].focus({ preventScroll: true });
   } })));
-  drawCards();
-}
-function drawCards() {
-  bench.cards.clear();
-  $('cards').replaceChildren(...records.map((r) => {
-    const box = (label, prop) => {
-      const input = make('input', { value: r[prop], maxLength: 40, autocomplete: 'off', spellcheck: false });
-      input.oninput = () => { r[prop] = input.value; edited(); };
-      return make('label', { textContent: label }, input);
-    };
-    const pull = make('button', { onclick: () => { r.out = !r.out; edited(); } });
-    const card = make('div', { className: 'card' }, box('Client', 'name'), box('Former name', 'former'), make('p', { textContent: r.role }), pull);
-    bench.cards.set(r, { card, pull });
+  $('cards').replaceChildren(...state.records.map((record) => {
+    const card = make('div', { className: 'card' });
+    bench.cards.push({ record, card });
+    if (record.own) {
+      card.append(make('label', { textContent: 'Your client' }, input({ value: record.name, placeholder: 'any name' }, (v) => { record.name = v; })),
+        make('label', { textContent: 'Former name' }, input({ value: record.former }, (v) => { record.former = v; })));
+      return card;
+    }
+    const pull = make('button', { onclick: () => { record.out = !record.out; changed(); } });
+    bench.cards.at(-1).pull = pull;
+    card.append(make('strong', { className: 'hand', textContent: record.name }), make('p', { textContent: record.former ? `was ${record.former}` : '' }), make('p', { textContent: record.about }), pull);
     return card;
-  }), $('add'));
-  $('add').hidden = records.length >= 8;
-  judge();
+  }));
+  readBench();
 }
-function edited() {
-  $('whatifs').querySelector('[aria-pressed]')?.removeAttribute('aria-pressed');
-  judge();
+function changed() {
+  state.whatIf = null;
+  readBench();
+  show({}, { quiet: true });
 }
-function judge(note) {
-  const c = check(true), hit = theHit(c);
-  for (const { i, fill } of bench.tags) fill(clean(supplied[key][i]) ? 1 : 0);
-  for (const [r, { card, pull }] of bench.cards) {
-    card.classList.toggle('out', !!r.out);
-    card.classList.toggle('hit', c.results.some((x) => x.record === r));
-    pull.textContent = r.out ? 'Put back' : 'Take out';
-    pull.setAttribute('aria-label', `${pull.textContent} ${r.name.trim() || 'this card'}`);
+function readBench() {
+  const result = resolve(state, { asked: true });
+  for (const { i, fill } of bench.tags) fill(result.people[i].state === 'unnamed' ? 0 : 1);
+  for (const { record, card, pull } of bench.cards) {
+    card.className = ['card', record.out && 'out', result.matches.some((p) => p.record === record) && 'hit', result.missed.some((p) => p.record === record) && 'missed'].filter(Boolean).join(' ');
+    if (!pull) continue;
+    pull.textContent = record.out ? 'Put back' : 'Take out';
+    pull.setAttribute('aria-label', `${pull.textContent} ${record.name}`);
   }
-  const { folder } = bench;
-  folder.seal(hit ? 1 : 0);
-  folder.sheet(hit ? 1 : c.answer === 'clear' ? -.4 : 0);
-  folder.tag.textContent = { match: 'Sealed', unnamed: 'Waiting', clear: 'With the lawyer' }[c.answer];
-  const text = benchVerdict(c, stories[key], note);
-  if ($('verdict').textContent !== text) $('verdict').textContent = text;
+  const sealed = result.folder === 'sealed' ? 1 : 0;
+  bench.folder.seal(sealed);
+  bench.folder.sheet(sealed);
+  bench.folder.tag.textContent = sealed ? 'Sealed, unread' : 'Waiting at the desk';
+  [...$('whatifs').children].forEach((b, k) => b.setAttribute('aria-pressed', k === state.whatIf));
+  print($('verdict'), result);
 }
 
-$('add').onclick = () => {
-  records.push({ name: '', former: '', role: 'client, added by you' });
-  drawCards();
-  edited();
-  $('add').previousElementSibling.querySelector('input').focus();
-};
-$('replay').onclick = () => { scrollTo({ top: 0, behavior: glide() }); supply(); };
-$('reset').onclick = () => { resetInputs(); drawBench(); };
+$('replay').onclick = () => { scrollTo({ top: 0, behavior: glide() }); show({ asked: true }); };
+$('reset').onclick = () => { state = newState(state.key); drawBench(); show({}, { quiet: true }); };
 $('pause').onclick = () => setPaused(!scene.paused);
-document.querySelectorAll('[data-story]').forEach((b) => { b.onclick = () => { key = b.dataset.story; arrive(); }; });
+document.querySelectorAll('[data-story]').forEach((b) => { b.onclick = () => open(b.dataset.story); });
 
 // ---- The 15 samples.
 function openSample(sample, button) {
@@ -194,11 +163,10 @@ function openSample(sample, button) {
     make('q', { textContent: sample.quote }),
     make('span', { textContent: { blank: 'Someone on that page’s list has no name here.', unsure: 'This one could be read either way.', held: 'Everyone on that page’s list is named, or marked as named.' }[sample.kind] }),
     make('div', {}, ...(playable ? [make('button', { className: 'go', textContent: 'Take it to the front desk', onclick: () => {
-      key = playable;
       scrollTo({ top: 0, behavior: glide() });
       keepFocus = true;
-      arrive(true);
-    } })] : []), make('a', { href: sample.url, target: '_blank', rel: 'noreferrer', textContent: 'Open the memo' })));
+      open(playable, { walk: true });
+    } })] : []), link(sample.url, 'Open the memo')));
 }
 $('samples').replaceChildren(...samples.map((s, n) => {
   const svg = el('svg', { viewBox: '0 0 110 104', 'aria-hidden': 'true' });
@@ -219,11 +187,10 @@ $('samples').replaceChildren(...samples.map((s, n) => {
   return button;
 }));
 
-resetInputs();
 openSample(samples[0], $('samples').firstChild);
-matchMedia(SMALL).addEventListener('change', () => (asked ? supply() : arrive()));
+matchMedia(SMALL).addEventListener('change', () => show({}, { quiet: true }));
 // Names are fitted by measuring them, so wait for the lettering, but never more than two seconds.
 Promise.race([
   Promise.allSettled([document.fonts.load('20px Hand'), document.fonts.load('600 20px Archivo')]),
   new Promise((done) => setTimeout(done, 2000)),
-]).then(() => arrive());
+]).then(() => open('dana'));

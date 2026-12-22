@@ -1,5 +1,6 @@
 // The four sample memos on jurova.ai that leave someone on their own conflict-check list unnamed.
 // The memos are fictional. Everything under `supplied`, and every client record, is made up here.
+// `hit` says which figure turns out to be a client, and why that matters.
 // `notDrawn` lists anyone in the memo who isn't on the desk, so no verdict claims to cover them.
 const memo = (slug) => `https://jurova.ai/for/${slug}`;
 export const stories = {
@@ -16,17 +17,17 @@ export const stories = {
       { name: '', role: 'Mark’s father', look: 'father', supplied: 'Peter Whitfield' },
       { name: '', role: 'Mark’s mother', look: 'mother', supplied: 'June Harlow' },
     ],
-    clash: ['June Harlow', 'Dana wants to stay in the house. June’s loan is against it.'],
+    hit: { at: 5, client: 'June Harlow', because: 'Dana wants to stay in the house. June’s loan is against it.' },
     whatIfs: [
-      ['Dana spells it “Harlowe”', { supplied: { 5: 'June Harlowe' } }, 'June is still a client. One letter hid her.'],
-      ['Dana can’t recall her name', { supplied: { 5: '' } }],
-      ['June was never a client', { out: 'June Harlow' }],
+      { text: 'Dana spells it “Harlowe”', change: { reply: 'June Harlowe' }, missed: 'One letter hid the match.' },
+      { text: 'Dana can’t recall her name', change: { reply: '' } },
+      { text: 'June was never a client', change: { card: { out: true } } },
     ],
   },
   luis: {
     tab: 'Injury', folder: 'Luis’s story', link: memo('personal-injury'),
     title: 'Four parties have no name. One could already be your client.',
-    lead: 'The memo doesn’t name the other driver, the adjuster or either insurer.',
+    lead: 'The memo says where two of the names are, but prints none of the four.',
     ask: 'Get the names',
     people: [
       { name: 'Luis Ortega', role: 'new client', look: 'luis' },
@@ -36,11 +37,11 @@ export const stories = {
       { name: '', role: 'pickup’s insurer', look: 'rival', company: true, supplied: 'Quillfeather Mutual' },
       { name: '', role: 'adjuster', look: 'adjuster', supplied: 'Owen Tate' },
     ],
-    clash: ['Carla Dunn', 'Carla drove the pickup that hit Luis.'],
+    hit: { at: 3, client: 'Carla Benning', because: 'Carla drove the pickup that hit Luis.' },
     whatIfs: [
-      ['Carla’s card lacks her old name', { former: ['Carla Benning', ''] }, 'Carla is still a client. Her card just doesn’t say so.'],
-      ['The police report is unreadable', { supplied: { 3: '' } }],
-      ['Carla was never a client', { out: 'Carla Benning' }],
+      { text: 'Carla’s card lacks her old name', change: { card: { former: '' } }, missed: 'The card doesn’t list her old name.' },
+      { text: 'The police report is unreadable', change: { reply: '' } },
+      { text: 'Carla was never a client', change: { card: { out: true } } },
     ],
   },
   tomasz: {
@@ -54,11 +55,11 @@ export const stories = {
       { name: 'Nowak’s Kitchen Ltd.', role: 'his company', look: 'insurer', company: true },
       { name: '', role: 'his wife', look: 'wife', supplied: 'Helen Brandt' },
     ],
-    clash: ['Helen Brandt', 'Tomasz signed personal guarantees. Helen co-owns the home.'],
+    hit: { at: 2, client: 'Helen Brandt', because: 'Tomasz signed personal guarantees. Helen co-owns the home.' },
     whatIfs: [
-      ['Tomasz writes “Helene”', { supplied: { 2: 'Helene Brandt' } }, 'Helen is still a client. One letter hid her.'],
-      ['Tomasz leaves it blank', { supplied: { 2: '' } }],
-      ['Helen was never a client', { out: 'Helen Brandt' }],
+      { text: 'Tomasz writes “Helene”', change: { reply: 'Helene Brandt' }, missed: 'One letter hid the match.' },
+      { text: 'Tomasz leaves it blank', change: { reply: '' } },
+      { text: 'Helen was never a client', change: { card: { out: true } } },
     ],
   },
   grace: {
@@ -74,20 +75,20 @@ export const stories = {
       { name: '', role: 'seller’s agent', look: 'seller', supplied: 'Victor Lindqvist' },
       { name: '', role: 'seller’s brokerage', look: 'rival', company: true, supplied: 'Larkrow Realty' },
     ],
-    clash: ['Victor Lindqvist', 'Grace is buying the house. Victor is the seller’s agent.'],
+    hit: { at: 3, client: 'Victor Lindqvist', because: 'Grace is buying the house. Victor is the seller’s agent.' },
     whatIfs: [
-      ['Grace writes “Viktor”', { supplied: { 3: 'Viktor Lindqvist' } }, 'Victor is still a client. One letter hid the match.'],
-      ['Grace leaves Victor out', { supplied: { 3: '' } }],
-      ['Victor was never a client', { out: 'Victor Lindqvist' }],
+      { text: 'Grace writes “Viktor”', change: { reply: 'Viktor Lindqvist' }, missed: 'One letter hid the match.' },
+      { text: 'Grace leaves Victor out', change: { reply: '' } },
+      { text: 'Victor was never a client', change: { card: { out: true } } },
     ],
   },
 };
 
 // Each client is here for something unrelated. If a file were about the same dispute, the named
 // people would already be on the firm's list, and "no match" on them would be wrong.
-export const firmRecords = [
-  { name: 'June Harlow', former: '', role: 'client, selling a condo' },
-  { name: 'Carla Benning', former: 'Carla Dunn', role: 'client, writing a will' },
-  { name: 'Helen Brandt', former: '', role: 'client, claiming unpaid wages' },
-  { name: 'Victor Lindqvist', former: '', role: 'client, leasing an office' },
+export const clients = [
+  { name: 'June Harlow', former: '', about: 'selling a condo' },
+  { name: 'Carla Benning', former: 'Carla Dunn', about: 'writing a will' },
+  { name: 'Helen Brandt', former: '', about: 'claiming unpaid wages' },
+  { name: 'Victor Lindqvist', former: '', about: 'leasing an office' },
 ];

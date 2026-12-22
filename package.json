@@ -1,2 +1,2 @@
 { "name": "jurova-demo", "private": true, "type": "module",
-  "scripts": { "start": "python -m http.server 5100", "test": "node --test", "facts": "node scripts/check-facts.mjs" } }
+  "scripts": { "start": "node scripts/serve.mjs", "test": "node --test", "facts": "node scripts/check-facts.mjs" } }
