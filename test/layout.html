@@ -1,5 +1,5 @@
 <!doctype html><meta charset="utf-8"><title>Click and layout checks</title>
-<p>Drives the real page. ?part=table clicks every story, what-if and choice. ?part=sweep measures widths 360 to 1440. ?part=long types very long names. ?part=files brings up one to four client files. ?part=copy checks the page's own words are never cut. ?part=short checks four window sizes. No part runs all six, in about twenty seconds.</p>
+<p>Drives the real page. ?part=table clicks every story, what-if and choice. ?part=sweep measures widths 360 to 1440. ?part=long types very long names. ?part=files brings up one to four client files. ?part=copy checks the page's own words are never cut. ?part=short checks four window sizes. ?part=focus types while the front desk is still playing. No part runs all seven, in about twenty seconds.</p>
 <pre id="out">running</pre>
 <script type="module">
 import { stories, clients } from '../src/stories.js';
@@ -254,11 +254,23 @@ async function long() {
   }
   notes.push('long names: 5 widths');
 }
+// The front desk takes the focus back when a step ends, but never from someone typing a name.
+async function focus() {
+  await click($('[data-story=dana]')[0]);
+  const on = () => frame.contentDocument.activeElement, me = $('#whatifs input')[0];
+  action(0).focus(); await click(action(0));
+  if (on() !== action(0)) bad.add('a finished step lost the focus');
+  await press('Start over');
+  action(0).focus(); action(0).click(); me.focus(); frame.contentDocument.execCommand('insertText', false, 'A');
+  await until(ready, 'typing mid-step');
+  if (on() !== me) bad.add(`typing mid-step: the focus went to "${on().textContent.slice(0, 30)}"`);
+  notes.push('focus: 2 cases');
+}
 const begun = performance.now(), part = new URLSearchParams(location.search).get('part');
 try {
   await until(ready, 'load');
   frame.contentWindow.addEventListener('error', (e) => bad.add(`script error: ${e.message}`));
-  for (const [name, run] of Object.entries({ table, files, copy, short, sweep, long })) if (!part || part === name) { frame.width = width = 1440; await wait(30); await run(); }
+  for (const [name, run] of Object.entries({ table, files, copy, short, sweep, long, focus })) if (!part || part === name) { frame.width = width = 1440; await wait(30); await run(); }
 } catch (e) { bad.add(e.message); }
 document.getElementById('out').textContent = `${bad.size ? `FAIL ${bad.size}\n${[...bad].join('\n')}` : 'PASS'}\n${notes.join('; ')} (${Math.round((performance.now() - begun) / 1000)} s)`;
 </script>

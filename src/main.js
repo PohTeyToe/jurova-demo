@@ -12,7 +12,7 @@ const scene = new Scene($('scene'));
 // ?still shows the reduced-motion version. The browser checks use it.
 const still = location.search === '?still' ? { matches: true } : matchMedia('(prefers-reduced-motion: reduce)');
 const glide = () => (still.matches ? 'auto' : 'smooth');
-let state, at = {}, keepFocus = false;
+let state, at = {}, keepFocus = null;
 
 // Both desks print a result with this. Lines break between sentences first.
 function print(target, { big, small, guide }) {
@@ -24,10 +24,12 @@ function print(target, { big, small, guide }) {
 function offer(...choices) {
   $('actions').replaceChildren(...choices.map(([text, act]) => make('button', { textContent: text, onclick: act })));
   delete $('actions').dataset.wait;
-  keepFocus ||= document.activeElement === $('pause');
+  // Focus comes back to these buttons only if the visitor hasn't moved it since, say to type a name below.
+  const now = document.activeElement;
+  if (now === $('pause')) keepFocus = now;
   $('pause').dataset.idle = '';
-  if (keepFocus) $('actions').firstChild.focus({ preventScroll: true });
-  keepFocus = false;
+  if (keepFocus && (now === keepFocus || now === document.body)) $('actions').firstChild.focus({ preventScroll: true });
+  keepFocus = null;
 }
 function setPaused(on) {
   scene.paused = on;
@@ -42,7 +44,8 @@ function show(step = {}, { quiet = false, walk = false } = {}) {
   const run = ++scene.run;
   at = step;
   setPaused(false);
-  keepFocus ||= $('actions').contains(document.activeElement) || document.activeElement === $('replay');
+  const now = document.activeElement;
+  if ($('actions').contains(now) || now === $('replay')) keepFocus = now;
   $('actions').dataset.wait = '';
   last = last.then(() => {
     if (run !== scene.run) return null;
@@ -192,7 +195,7 @@ function openSample(sample, button) {
     make('span', { textContent: { blank: 'Someone on that page’s list has no name here.', unsure: 'This one could be read either way.', held: 'Everyone on that page’s list is named, or marked as named.' }[sample.kind] }),
     make('div', {}, ...(playable ? [make('button', { className: 'go', textContent: 'Take it to the front desk', onclick: () => {
       scrollTo({ top: 0, behavior: glide() });
-      keepFocus = true;
+      keepFocus = document.activeElement;
       open(playable, { walk: true });
     } })] : []), link(sample.url, 'Open the memo')));
 }
